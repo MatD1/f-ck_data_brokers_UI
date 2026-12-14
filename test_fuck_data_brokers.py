@@ -188,16 +188,16 @@ class Case(unittest.TestCase):
     def test_security_shared_mail_and_moved_address(self):
         request = self.sent_request()
         broker = self.state['brokers'][request['broker']]
-        broker['email'] = 'broker@gmail.com'
+        broker['email'] = 'someone@gmail.com'
         result = fdb.read_reply(self.state, request['ref'],
-                                'This mailbox is not monitored. Please send your request to stranger@gmail.com instead.')
+                                'This mailbox is not monitored. Please send your request to avery@gmail.com instead.')
         self.assertEqual(result['kind'], 'moved')
-        self.assertEqual(broker['email'], 'broker@gmail.com')
+        self.assertEqual(broker['email'], 'someone@gmail.com')
         self.assertEqual(request['state'], 'sent')
-        self.assertFalse(fdb.trusted_sender('stranger@gmail.com', broker['email']))
-        self.assertTrue(fdb.trusted_sender('broker@gmail.com', broker['email']))
+        self.assertFalse(fdb.trusted_sender('avery@gmail.com', broker['email']))
+        self.assertTrue(fdb.trusted_sender('someone@gmail.com', broker['email']))
         self.assertTrue(fdb.trusted_sender('noreply@broker.example.com', 'privacy@broker.example.com'))
-        self.assertFalse(fdb.trusted_sender('privacy@broker.example.com.evil.net', 'privacy@broker.example.com'))
+        self.assertFalse(fdb.trusted_sender('privacy@broker.example.com.example.net', 'privacy@broker.example.com'))
         self.assertFalse(fdb.trusted_sender('', ''))
 
     def test_security_learned_rules_cannot_override_demands(self):
