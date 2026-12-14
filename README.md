@@ -207,6 +207,7 @@ The letter quotes the law of the place you live. You pick it once, in setup.
 | United Kingdom | UK GDPR | Information Commissioner's Office |
 | Brazil | LGPD, Article 18 | ANPD |
 | Switzerland | nLPD/FADP, Article 32 | Federal Data Protection and Information Commissioner (FDPIC) |
+| Australia | Privacy Act 1988, APP 7 and APP 11 (where applicable) | Office of the Australian Information Commissioner (OAIC) |
 | Anywhere else | The broker's own privacy policy | Nobody, sadly |
 
 **In the EU, UK or Brazil?** The broker list comes from US registries, because the US is where brokers are made to register. Your law still reaches them: the GDPR covers a company outside the EU that offers services to people in the EU or tracks what they do there (Article 3(2)), and Brazil's law covers a company that processes the data of people in Brazil (Article 3). Add any broker from your own country with the `add` command.
@@ -323,7 +324,7 @@ For LAN access, set `FDB_UI_ALLOWED_HOSTS` to the host's IPv4 address (and use t
 
 SMTP and IMAP servers can be set in the Settings screen instead of environment variables: they are stored in `$FDB_HOME/mail.json` (mode `0600`) and used by the CLI and the MCP server too. The app password is never stored; it is asked at send time, or read from `FDB_SMTP_PASS`.
 
-The interface has screens for the dashboard, profile and jurisdiction, broker search and import, batch letter generation, the send queue, web forms, reply analysis, mailbox reading, escalation, and settings. You can edit the first letter, a queued answer, a reminder or a final notice before sending it. The interface defaults to French and can be switched to English with the EN/FR button in the sidebar; the choice is stored in this browser. The generated legal letters remain in English, exactly as the CLI writes them. Local backups of `state.json` can be created from the settings screen and are stored in `outbox/backups`.
+The interface has screens for the dashboard, profile and jurisdiction, broker search and import, batch letter generation, the send queue, web forms, reply analysis, mailbox reading, escalation, and settings. You can edit the first letter, a queued answer, a reminder or a final notice before sending it. The interface defaults to English and can be switched to French with the EN/FR button in the sidebar; the choice is stored in this browser. The generated legal letters remain in English, exactly as the CLI writes them. Local backups of `state.json` can be created from the settings screen and are stored in `outbox/backups`.
 
 **What stays local:** the UI only reads and writes `state.json` and `outbox` on this computer. It has no analytics, no external fonts or scripts, and no upload endpoint. The only outbound actions are the ones you trigger:
 

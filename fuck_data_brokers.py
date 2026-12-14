@@ -70,12 +70,13 @@ PLACES = {
     'uk': ('United Kingdom', 'uk_gdpr'),
     'brazil': ('Brazil', 'lgpd'),
     'switzerland': ('Switzerland', 'nldp'),
+    'australia': ('Australia', 'au_privacy'),
     'other': ('Anywhere else', 'policy'),
 }
 
 # Days a broker gets before you chase it.
 # For Brazil and for requests under a broker's own policy no law fixes the time; 30 days is how long this tool waits.
-DEADLINE_DAYS = {'ccpa': 45, 'us_other': 45, 'pipeda': 30, 'quebec': 30, 'gdpr': 30, 'uk_gdpr': 30, 'lgpd': 30, 'nldp': 30, 'policy': 30}
+DEADLINE_DAYS = {'ccpa': 45, 'us_other': 45, 'pipeda': 30, 'quebec': 30, 'gdpr': 30, 'uk_gdpr': 30, 'lgpd': 30, 'nldp': 30, 'au_privacy': 30, 'policy': 30}
 
 LAW_NAME = {
     'ccpa': 'California Consumer Privacy Act deletion and opt-out request',
@@ -86,6 +87,7 @@ LAW_NAME = {
     'uk_gdpr': 'UK GDPR Article 17 erasure and Article 21 objection',
     'lgpd': 'LGPD Article 18 elimination and objection request',
     'nldp': 'Swiss nLPD/FADP correction, objection and deletion request',
+    'au_privacy': 'Privacy Act 1988 direct marketing opt-out and destruction request',
     'policy': 'Deletion request under your privacy policy',
 }
 
@@ -98,6 +100,8 @@ LAW_TEXT = {
     'uk_gdpr': 'Under Article 17(1) of the UK General Data Protection Regulation and the Data Protection Act 2018, I request erasure of the personal data you hold about me, and under Article 21 I object to further processing, including for direct marketing. A response is required within one month of receipt.',
     'lgpd': 'Under Article 18 of Brazil\'s General Data Protection Law (LGPD, Law No. 13,709/2018), I request the anonymization, blocking or elimination of my personal data that is unnecessary, excessive or processed in non-compliance with the Law (item IV), and the elimination of any personal data processed with my consent (item VI). I revoke any such consent (item IX). I also request information on the public and private entities with which you have shared my data (item VII). Under paragraph 2 of Article 18, I object to any processing carried out without my consent that does not comply with the Law. Under paragraph 4, if you cannot act on this at once, please reply stating that you are not the processing agent and naming that agent where possible, or giving the reasons of fact or law that prevent you.',
     'nldp': 'Under Article 32(1) of the Swiss Federal Act on Data Protection (FADP/nLPD, SR 235.1), I request that incorrect personal data about me be corrected. Under Article 32(2), I request that the processing of my personal data be prohibited or that the data be deleted, and I invoke my personality rights under Article 28 et seq. of the Swiss Civil Code. Please confirm the action taken and the date it was completed, or state the specific legal reason any part of this request is declined. If you hold no personal data matching the details below, please confirm that.',
+    # Australian jurisdiction adapted from upstream laws.py and OAIC APP 7/11 guidance.
+    'au_privacy': 'To the extent the Privacy Act 1988 (Cth) applies to your organisation, under Australian Privacy Principle 7.6 I request that you stop sending me direct marketing communications and stop using or disclosing my personal information to facilitate direct marketing by other organisations. Please tell me the source of my personal information where APP 7.7 requires it. Please respond free of charge within a reasonable period (generally 30 days according to OAIC guidance). I withdraw any consent I have given for those purposes. Under APP 11.2, where you no longer need my personal information for a permitted purpose and no statutory exception applies, please take reasonable steps to destroy or de-identify it. Please confirm what action you have taken or explain the reason for any refusal.',
     'policy': 'Under your privacy policy and any privacy law that applies where I live, I request that you delete the personal information you hold about me, stop publishing it, and confirm the action taken or the reason it is declined.',
 }
 
@@ -111,6 +115,7 @@ REGULATOR = {
     'lgpd': ('the Autoridade Nacional de Proteção de Dados (ANPD)', 'Read https://www.gov.br/anpd/pt-br/canais_atendimento/cidadao-titular-de-dados/denuncia-peticao-de-titular-referente-lgpd . A petition has to name you and include proof that you asked the company first; your letter is that proof. It is filed with a gov.br login. The ANPD says it usually does not reply to each person.'),
     'us_other': ('your state attorney general', 'Most US state privacy laws are enforced by the state attorney general. Search for your state attorney general\'s consumer complaint form.'),
     'nldp': ('the Federal Data Protection and Information Commissioner (FDPIC)', 'File at https://www.edoeb.admin.ch/en/submitting-a-complaint . The FDPIC explains the procedure and the information to include. Complain after giving the controller a chance to answer.'),
+    'au_privacy': ('the Office of the Australian Information Commissioner (OAIC)', 'First make a written privacy complaint to the organisation and generally allow 30 days for its response. If unresolved, consider any applicable recognised external dispute resolution scheme, then lodge a privacy complaint at https://www.oaic.gov.au/privacy/privacy-complaints/lodge-a-privacy-complaint-with-us . Include the original complaint, replies and desired outcome.'),
     'policy': ('', 'No privacy law backs this request, so there is no regulator to complain to. The broker was asked nicely and said no. Classy.'),
 }
 
@@ -1218,20 +1223,20 @@ def show(value):
 
 
 def pick_place(default):
-    # Keep the historical menu numbering for `other` (8) while adding
-    # Switzerland as a new jurisdiction. PLACES itself keeps `other` last.
-    keys = [key for key in PLACES if key not in ('switzerland', 'other')] + ['other', 'switzerland']
+    # Preserve historical menu numbers for existing jurisdictions.
+    # PLACES itself keeps the catch-all last for the UI.
+    keys = [key for key in PLACES if key not in ('switzerland', 'australia', 'other')] + ['other', 'switzerland', 'australia']
     print('Where do you live? It decides which law your letters quote. One letter can only quote one law.')
     for number, key in enumerate(keys, 1):
         print('   ' + str(number) + '. ' + PLACES[key][0])
     while True:
-        answer = ask('Pick a number', str(keys.index(default) + 1 if default in keys else len(keys))).lower()
+        answer = ask('Pick a number', str(keys.index(default if default in keys else 'other') + 1)).lower()
         if answer.isdigit() and 1 <= int(answer) <= len(keys):
             return keys[int(answer) - 1]
         for key in keys:
             if answer in (key, PLACES[key][0].lower()):
                 return key
-        print('Pick one number from the list. If you move around, pick where you live most of the year. Not sure? Pick ' + str(len(keys)) + '.')
+        print('Pick one number from the list. If you move around, pick where you live most of the year. Not sure? Pick ' + str(keys.index('other') + 1) + '.')
 
 
 def do_setup(state):

@@ -18,7 +18,7 @@ Le fragment `#t=...` contient le jeton d’accès. Le frontend le place dans `lo
 
 Le jeton lui-même est persistant : il est lu dans `$FDB_HOME/ui_token`, créé au premier démarrage avec les droits `0600`, et réutilisé aux démarrages suivants. `FDB_UI_TOKEN` force une valeur, `FDB_UI_TOKEN_FILE` ou `--token-file` choisissent un autre fichier, et `--print-token` affiche l’URL courante sans lancer le serveur. Si le dossier n’est pas inscriptible, le jeton devient temporaire et le terminal l’indique ; l’écran d’accueil permet alors de coller le jeton à la main.
 
-L’interface est en français par défaut. Le bouton `EN` de la barre latérale passe en anglais ; le choix est conservé dans le stockage local du navigateur. Les lettres et textes juridiques générés restent en anglais, comme dans le CLI.
+L’interface est en anglais par défaut. Le bouton `FR` de la barre latérale passe en français ; le choix est conservé dans le stockage local du navigateur. Les lettres et textes juridiques générés restent en anglais, comme dans le CLI.
 
 Options :
 

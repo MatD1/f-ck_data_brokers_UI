@@ -186,7 +186,7 @@ def check_state(results, home):
             if extra:
                 results.fail('state.json', 'champs de profil inattendus : ' + ', '.join(sorted(extra)))
                 return
-            if profile.get('place') not in ('california', 'us_other', 'quebec', 'canada_other', 'eu', 'uk', 'brazil', 'switzerland', 'other'):
+            if profile.get('place') not in ('california', 'us_other', 'quebec', 'canada_other', 'eu', 'uk', 'brazil', 'switzerland', 'australia', 'other'):
                 results.fail('state.json', 'juridiction inconnue : ' + str(profile.get('place')))
                 return
         results.ok('state.json', '%s courtiers, %s demandes' % (len(state.get('brokers', {})), len(state.get('requests', {}))))

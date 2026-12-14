@@ -32,6 +32,7 @@ PLACE_LABELS = {
     'uk': 'Royaume-Uni',
     'brazil': 'Brésil',
     'switzerland': 'Suisse',
+    'australia': 'Australie',
     'other': 'Ailleurs',
 }
 
@@ -44,6 +45,7 @@ LAW_LABELS = {
     'uk_gdpr': 'UK GDPR',
     'lgpd': 'LGPD (Brésil)',
     'nldp': 'nLPD (Suisse)',
+    'au_privacy': 'Privacy Act 1988 (Australie)',
     'policy': 'Politique de confidentialité',
 }
 
@@ -137,6 +139,7 @@ REGULATOR_LABELS = {
     'gdpr': 'Autorité nationale de protection des données (UE)',
     'lgpd': 'ANPD (Brésil)',
     'nldp': 'Préposé fédéral à la protection des données et à la transparence (PFPDT/FDPIC)',
+    'au_privacy': 'Office of the Australian Information Commissioner (OAIC)',
     'us_other': "Attorney General de votre État",
     'policy': '',
 }

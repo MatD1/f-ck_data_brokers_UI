@@ -130,6 +130,8 @@ const EN = {
   "Royaume-Uni": "United Kingdom",
   "Brésil": "Brazil",
   "Suisse": "Switzerland",
+  "Australie": "Australia",
+  "Privacy Act 1988 (Australie)": "Privacy Act 1988 (Australia)",
   "nLPD (Suisse)": "nLPD (Switzerland)",
   "Préposé fédéral à la protection des données et à la transparence (PFPDT/FDPIC)": "Federal Data Protection and Information Commissioner (FDPIC)",
   "Ailleurs": "Anywhere else",
@@ -601,7 +603,7 @@ const PATTERNS = [
   [/^(\d+) (?:message|messages) traité\(s\), (\d+) (?:réponse|réponses) préparée\(s\)\.$/i, (m) => `${m[1]} message(s) processed, ${m[2]} reply(ies) prepared.`],
 ];
 
-let language = 'fr';
+let language = 'en';
 let observer = null;
 
 function normalize(text) {
@@ -749,7 +751,7 @@ export function setLanguage(next) {
 export function initI18n() {
   let saved = '';
   try { saved = localStorage.getItem(STORAGE_KEY) || ''; } catch (error) { saved = ''; }
-  language = saved === 'en' ? 'en' : 'fr';
+  language = saved === 'fr' ? 'fr' : 'en';
   document.documentElement.lang = language;
   if (language === 'en') applyLanguage(document.body);
   startObserver();
