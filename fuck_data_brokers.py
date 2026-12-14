@@ -242,6 +242,8 @@ MORE = [(('california',), DROP_TIP),  # more than brokers: each step is free, an
         (('uk',), 'Stop sales calls: register your landline or mobile with the Telephone Preference Service, free of charge. https://ico.org.uk/for-the-public/nuisance-calls/'),
         (('uk',), 'Stop addressed marketing mail: the Mailing Preference Service is free and takes up to three months to work fully. It does not cover mail to "The Occupier". https://www.mpsonline.org.uk/'),
         (('eu',), 'Any organisation, not only a broker, has one month to answer a deletion request (two more for a complex one) and cannot charge for an ordinary one. No answer? Complain to your data protection authority: https://www.edpb.europa.eu/about-edpb/about-edpb/members_en'),
+        (('australia',), 'Reduce unsolicited telemarketing: register your eligible Australian phone number for free on the Do Not Call Register. Registration does not stop scam calls. https://www.donotcall.gov.au/consumers/register-your-numbers/'),
+        (('australia',), 'Find out what personal information organisations hold about you: the OAIC explains how to request access under Australian privacy law. https://www.oaic.gov.au/privacy/your-privacy-rights/your-personal-information/access-your-personal-information'),
         (('switzerland',), 'The Federal Data Protection and Information Commissioner explains your rights and the complaint route under the nLPD/FADP: https://www.edoeb.admin.ch/en')]
 
 
