@@ -949,6 +949,7 @@ class UiService:
             'delete_url': broker.get('delete_url', ''),
             'export_url': broker.get('export_url', ''),
             'source': broker.get('source', ''),
+            'needs_review': bool(broker.get('needs_review')),
             'source_label': SOURCE_LABELS.get(broker.get('source', ''), broker.get('source', '')),
             'kind': kind,
             'only': broker.get('only', []),
@@ -1603,7 +1604,9 @@ class UiService:
                 'sendable': _valid_email(item.get('to', '')),
                 'mailto': self._mailto(item.get('to', ''), item.get('subject', ''), item.get('body', '')),
                 'gmail_url': self._gmail(item.get('to', ''), item.get('subject', ''), item.get('body', '')),
-                'warning': "La demande est clôturée ; vérifiez avant d'envoyer." if request.get('state') in ('done', 'no_record') else '',
+                'warning': ("Unreviewed broker address. Verify it on the company website and add it yourself before automatic sending."
+                            if fdb.pending_review(state, item) else
+                            "La demande est clôturée ; vérifiez avant d'envoyer." if request.get('state') in ('done', 'no_record') else ''),
             })
         requests = [item for item in items if item['label'] == 'request']
         followups = [item for item in items if item['label'] != 'request']
@@ -1765,7 +1768,7 @@ class UiService:
         request = state.get('requests', {}).get(ref) if ref else None
         if ref and not request:
             raise UiError("Aucune demande avec la référence %s." % ref, 'request_not_found', 404)
-        kind = fdb.classify(text, state.get('learned', ()))
+        kind = fdb.classify(fdb.request_reply_words(state, request, text) if request else text, state.get('learned', ()))
         can_apply = bool(request and request.get('state') != 'draft')
         blocked = ''
         if not ref:

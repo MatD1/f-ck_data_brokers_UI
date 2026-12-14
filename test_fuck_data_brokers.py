@@ -185,6 +185,50 @@ class Case(unittest.TestCase):
             'stays open with the Data Privacy team under reference #0000.')
         self.assertEqual(fdb.classify(status), 'received')
 
+    def test_security_quoted_replies_do_not_change_the_request(self):
+        request = self.sent_request()
+        self.assertEqual(fdb.classify('We have received your request.\n> Your information has been deleted.'), 'received')
+        self.assertEqual(fdb.classify('We have received your request.\nOn Monday, Avery wrote:\nPlease send a copy of your passport.'), 'received')
+        request['body'] += '\nPlease send a copy of your passport.'
+        result = fdb.read_reply(self.state, request['ref'], 'We have received your request.\n' + request['body'])
+        self.assertEqual(result['kind'], 'received')
+        self.assertEqual(request['state'], 'acknowledged')
+
+    def test_security_partial_or_pending_replies_do_not_close(self):
+        for text in ('Your Do Not Sell request has been processed.',
+                     'We did not find any records yet.',
+                     'We did not find your request in our records.',
+                     'We cannot confirm that your data has been deleted.'):
+            self.assertNotIn(fdb.classify(text), ('done', 'no_record'), text)
+        self.assertEqual(fdb.classify('Your information has been deleted.'), 'done')
+
+    def test_security_mcp_added_broker_requires_personal_review(self):
+        fdb.set_profile(self.state, 'Avery Exampleton', 'avery@gmail.com', '', '', '', 'other')
+        key = fdb.add_broker(self.state, 'Example Broker', 'privacy@broker.example.com', needs_review=True)
+        request = fdb.prepare(self.state, 1)[0]
+        with mock.patch.object(fdb, 'smtp_send') as sender:
+            with self.assertRaises(fdb.Oops):
+                fdb.send_all(self.state, 20)
+            sender.assert_not_called()
+        self.assertEqual(request['state'], 'draft')
+        self.assertEqual(fdb.add_broker(self.state, 'Example Broker', 'privacy@broker.example.com'), key)
+        seen, server, no_wait = self.mail_server()
+        with server, no_wait:
+            self.assertEqual(len(fdb.send_all(self.state, 20, 'app-password-for-test')), 1)
+        self.assertEqual(len(seen['messages']), 1)
+
+    def test_security_smtp_limit_leaves_unsent_letters_queued(self):
+        self.person()
+        fdb.prepare(self.state, 2)
+        for problem in (fdb.smtplib.SMTPRecipientsRefused({'privacy@broker.example.com': (521, b'sending limit exceeded')}),
+                        fdb.smtplib.SMTPDataError(451, b'try again later')):
+            with mock.patch.object(fdb, 'smtp_send', side_effect=problem):
+                with self.assertRaises(fdb.Oops) as caught:
+                    fdb.send_all(self.state, 20)
+            self.assertIn('remains queued', str(caught.exception))
+            self.assertEqual(len(fdb.unsent(self.state)), 2)
+            self.assertTrue(all(req['state'] == 'draft' for req in self.state['requests'].values()))
+
     def test_security_shared_mail_and_moved_address(self):
         request = self.sent_request()
         broker = self.state['brokers'][request['broker']]

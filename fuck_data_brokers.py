@@ -465,12 +465,20 @@ def load_brokers(state):
     return {**take(state, found), 'from': where}
 
 
-def add_broker(state, name, email, website=''):
+def add_broker(state, name, email, website='', needs_review=False):
     name, email = ' '.join(str(name).split()), clean_email(email)
     if not name or not email:
         raise Oops('A broker needs a name and a privacy email address.')
+    # Re-entering the verified address in the CLI or web UI approves it.
+    if not needs_review:
+        for key, broker in state['brokers'].items():
+            if broker.get('needs_review') and broker.get('email', '').lower() == email:
+                broker.pop('needs_review', None)
+                return key
     key = 'me-' + secrets.token_hex(4)
     state['brokers'][key] = {'name': name, 'email': email, 'website': str(website).strip(), 'rights_url': '', 'source': 'added by you'}
+    if needs_review:
+        state['brokers'][key]['needs_review'] = True
     return key
 
 
@@ -605,6 +613,7 @@ def write_send_page(state):
         link, paste = mail_link(to, subject, body)
         kind = '' if item['label'] == 'request' else ' <small>' + e(item['label'].replace('-', ' ').replace('_', ' ')) + '</small>'
         cards.append('<section><h2>' + e(item['broker']) + ' <small>' + e(item['ref']) + '</small>' + kind + '</h2>'
+                     + ('<p><strong>Unreviewed address:</strong> verify it on the company website before manually sending.</p>' if pending_review(state, item) else '') +
                      '<p><a class="go" href="' + e(link) + '">Open in my mail app</a> '
                      '<a class="go" href="' + e(gmail_link(to, subject, body)) + '" target="_blank" rel="noopener">Open in Gmail</a></p>'
                      + ('<p><strong>This letter is too long for some mail apps to open in one go.</strong> If it opens empty, press Copy letter and paste it in.</p>' if paste else '') +
@@ -805,14 +814,23 @@ def mark_sent(state, refs):
     return done
 
 
+def pending_review(state, item):
+    request = state.get('requests', {}).get(item.get('ref'), {})
+    return bool(state.get('brokers', {}).get(request.get('broker'), {}).get('needs_review'))
+
+
 def send_all(state, limit=20, password=None):
     """Send what is waiting: follow-ups first, then first letters, up to the limit. Each one is recorded the moment
     the mail server accepts it and the record is saved, so stopping half way never sends anything twice."""
     if limit < 0:
         raise Oops('A send limit cannot be negative. Nothing was sent.')
     profile = need_profile(state)
-    items, done = unsent(state), []
+    waiting, done = unsent(state), []
+    held = [i for i in waiting if pending_review(state, i)]
+    items = [i for i in waiting if not pending_review(state, i)]
     items = [i for i in items if i['label'] != 'request'] + [i for i in items if i['label'] == 'request'][:limit]
+    if held and not items:
+        raise Oops('Unreviewed broker addresses are held back. Verify the address on the company website and add it yourself in the UI or CLI before automatic sending.')
 
     def accepted(item):
         if item['label'] == 'request':
@@ -826,9 +844,13 @@ def send_all(state, limit=20, password=None):
     try:
         smtp_send(profile, items, password, accepted)
     except (OSError, smtplib.SMTPException) as problem:
+        if smtp_limited(problem) and not done:
+            raise Oops(explain(problem)) from None
         if done:
             raise Oops(str(len(done)) + ' sent and recorded, then it stopped: ' + explain(problem) + ' Run "send" again for the rest; nothing will be sent twice.')
         raise
+    if held:
+        raise Oops(str(len(done)) + ' sent and recorded. Unreviewed broker addresses remain queued; verify and add them yourself before automatic sending.')
     return done
 
 
@@ -936,20 +958,52 @@ def share(state):  # what you taught it, with nothing about you in it; post it a
     return [kind + ': ' + phrase for kind, phrase in state.get('learned', [])]
 
 
+def reply_words(text, letters=()):
+    """Remove obvious quoted history and exact sentences from our own letters."""
+    lines = []
+    for line in str(text)[:READ_LIMIT].splitlines():
+        if re.match(r'^\s*(?:-{2,}\s*(?:original message|forwarded message)\s*-*|on .{1,500} wrote:)\s*$', line, re.I):
+            break
+        if not re.match(r'^\s*>', line):
+            lines.append(line)
+    flat = ' '.join(' '.join(lines).lower().replace('’', "'").split())
+    for letter in letters:
+        for sentence in re.split(r'(?<=[.!?])\s+|\n', str(letter)[:READ_LIMIT]):
+            phrase = ' '.join(sentence.lower().replace('’', "'").split())
+            if len(phrase.split()) >= 4:
+                flat = flat.replace(phrase, ' ')
+    return flat
+
+
+def request_reply_words(state, request, text):
+    letters = [request.get('body', '')]
+    letters.extend(item.get('body', '') for item in state.get('mail', []) if item.get('ref') == request.get('ref'))
+    return reply_words(text, letters)
+
+
 def classify(text, learned=()):
-    flat = re.sub(NOT_NEEDED, ' ', ' '.join(str(text)[:READ_LIMIT].lower().split()))
+    flat = re.sub(NOT_NEEDED, ' ', reply_words(text))
+    # A receipt, a pending search or a sale-only opt-out does not establish deletion.
+    if re.search(r'\b(?:no (?:record|trace) of (?:receiving |(?:your|the|this) )?(?:request|email|letter|message|correspondence)|(?:did|have|has|could) not (?:find|found|locate) (?:your|the|this) (?:request|email|letter|message|ticket))\b', flat):
+        flat = re.sub(r'\b(?:no (?:record|trace) of|(?:did|have|has|could) not (?:find|found|locate))\b[^.!?;]*', ' ', flat)
+    pending_search = bool(re.search(r'\b(?:no records?|found no|not (?:find|found|locate|located|identify|identified))\b[^.!?;]{0,180}\b(?:yet|so far|still|ongoing|continues?)\b', flat))
+    deletion_denied = bool(re.search(r'\b(?:cannot|can not|can\'t|unable to) (?:confirm|verify|guarantee)\b[^.!?;]{0,180}\b(?:deleted|removed|erased)\b|\b(?:has|have|was|were) not (?:yet )?(?:been )?(?:deleted|removed|erased)\b', flat))
+    sale_only = bool(re.search(r'\b(?:do[- ]not[- ](?:sell|share)|opt(?:ed)?[- ]?out)\b', flat)) and not bool(re.search(r'\b(?:delet\w*|eras\w*|remov\w*)\b', flat))
+    settlement_blocked = {'done'} if deletion_denied or sale_only else set()
+    if pending_search:
+        settlement_blocked.add('no_record')
 
     def words_for(kind):
         return re.sub(SET_ASIDE[kind], ' ', flat) if kind in SET_ASIDE else flat
 
     def built_in(only=None):
         for kind, pattern in REPLY_RULES:
-            if (only is None or kind in only) and re.search(pattern, words_for(kind)):
+            if kind not in settlement_blocked and (only is None or kind in only) and re.search(pattern, words_for(kind)):
                 return kind
         return 'unclear'
 
     for kind, phrase in list(learned) + LEARNED:
-        if kind not in MEANING or not phrase or phrase not in words_for(kind):
+        if kind not in MEANING or kind in settlement_blocked or not phrase or phrase not in words_for(kind):
             continue
         if kind in SETTLED:
             # Also guard rules already stored on disk, not just newly taught ones.
@@ -959,7 +1013,8 @@ def classify(text, learned=()):
             if held != 'unclear':
                 return held
         return kind
-    return built_in()
+    result = built_in()
+    return 'received' if result == 'unclear' and (pending_search or sale_only) else result
 
 
 def find_ref(state, text):
@@ -983,7 +1038,7 @@ def read_reply(state, ref, text):
         raise Oops('No request with reference ' + ref + '.')
     if request['state'] == 'draft':
         raise Oops('That letter has not been sent yet.')
-    text = str(text)[:READ_LIMIT]
+    text = request_reply_words(state, request, text)
     broker, kind = state['brokers'][request['broker']], classify(text, state.get('learned', ()))
     result = {'ref': ref, 'broker': broker['name'], 'kind': kind, 'meaning': MEANING[kind], 'answer': None}
     log(request, 'Reply: ' + kind + '.')
@@ -1186,7 +1241,7 @@ TOOLS = [
      {'name': 'Full legal name', 'email': 'Their own email address; brokers reply here, and letters are sent from it', 'email2': 'Optional second email brokers may also hold; leave out if none', 'city': 'City', 'region': 'State or province', 'country': 'Country', 'place': 'Which law applies'},
      ['name', 'email', 'place']),
     ('fdb_import_brokers', 'Download California\'s public data broker registry (several hundred brokers with privacy contacts).', {}, []),
-    ('fdb_add_broker', 'Add one broker by hand. Use only a privacy email address published on the broker\'s own site.', {'name': 'Broker name', 'email': 'Privacy email address', 'website': 'Website'}, ['name', 'email']),
+    ('fdb_add_broker', 'Add one broker by hand. Use only a privacy email address published on the broker\'s own site. Automatic sending stays blocked until the person adds the verified address themselves.', {'name': 'Broker name', 'email': 'Privacy email address', 'website': 'Website'}, ['name', 'email']),
     ('fdb_find_brokers', 'Look through the broker list by name. Use it to show the person who is on the list before any letter is written.', {'text': 'Part of a broker name; leave out to see the first 50'}, []),
     ('fdb_skip_brokers', 'Leave out every broker whose name contains the text, so it is never written to. The person decides who gets a letter. Set undo to "yes" to put them back.', {'text': 'Part of a broker name', 'undo': '"yes" to stop skipping them'}, ['text']),
     ('fdb_write_letters', 'Write deletion and opt-out letters for brokers not yet asked. Returns each letter and its draft file. Sends nothing. Each letter gives the broker the person\'s name, email address and city, and nothing else.', {'limit': 'How many (default 20)', 'match': 'Only brokers whose name contains this text'}, []),
@@ -1229,7 +1284,7 @@ def _call_tool(name, args):
     state = load()
     simple = {
         'fdb_status': lambda: status(state), 'fdb_import_brokers': lambda: {**load_brokers(state), 'credit': REGISTRY_CREDIT},
-        'fdb_add_broker': lambda: {'added': add_broker(state, args.get('name', ''), args.get('email', ''), args.get('website', ''))},
+        'fdb_add_broker': lambda: {'added': add_broker(state, args.get('name', ''), args.get('email', ''), args.get('website', ''), needs_review=True), 'needs_review': True, 'note': 'Automatic sending is blocked until the person verifies and adds the address themselves.'},
         'fdb_find_brokers': lambda: find_brokers(state, args.get('text', '')), 'fdb_form_demands_id': lambda: form_demands_id(state, args.get('ref', '')),
         'fdb_skip_brokers': lambda: skip_brokers(state, args.get('text', ''), str(args.get('undo', '')).strip().lower() in ('yes', 'true', '1')),
         'fdb_mark_sent': lambda: {'marked_sent': record_sent(state, [r.strip() for r in str(args.get('refs', '')).split(',') if r.strip()])},
@@ -1444,7 +1499,20 @@ MENU = [('setup', 'Tell it who you are', do_setup), ('brokers', 'Get the list of
         ('status', 'Where things stand', lambda state: show(status(state))), ('more', 'More you can do for free', do_more), ('inbox', 'Read their replies from my mailbox', do_inbox), ('apps', 'Social media, shops and big tech', lambda state: show(apps(state)))]
 
 
+def smtp_limited(problem):
+    if isinstance(problem, smtplib.SMTPAuthenticationError):
+        return False
+    def limited(code, message):
+        text = message.decode('utf-8', 'replace') if isinstance(message, bytes) else str(message)
+        return 400 <= code < 500 or bool(re.search(r'limit|quota|too many|exceed|try again later|temporar|throttl|begrenzt', text, re.I))
+    if isinstance(problem, smtplib.SMTPRecipientsRefused):
+        return bool(problem.recipients) and all(limited(code, message) for code, message in problem.recipients.values())
+    return isinstance(problem, smtplib.SMTPResponseException) and limited(problem.smtp_code, problem.smtp_error)
+
+
 def explain(problem):
+    if smtp_limited(problem):
+        return 'Your email provider temporarily refused sending or reached a sending limit. The unsent letter remains queued. Check your provider limit and retry later.'
     return 'Your email provider refused that password. It wants an app password, not your normal one. ' + SMTP_HELP if isinstance(problem, smtplib.SMTPAuthenticationError) else 'That did not work: ' + str(problem)
 
 

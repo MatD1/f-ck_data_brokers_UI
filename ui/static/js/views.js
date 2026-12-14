@@ -279,6 +279,7 @@ export async function brokers(root, ctx, params = { params: {} }) {
         el('div', { class: 'broker-title' }, el('strong', {}, item.name), badge(item.source_label, item.kind === 'platform' ? 'info' : 'neutral')),
         el('div', { class: 'broker-meta' },
           item.email ? el('span', { class: 'mono' }, item.email) : el('span', { class: 'muted' }, item.form_url ? 'Formulaire seulement' : 'Aucun contact'),
+          item.needs_review ? badge(local('Adresse à vérifier', 'Address needs review'), 'warning') : null,
           item.only && item.only.length ? badge('Limité : ' + item.only.join(', '), 'warning') : null,
           item.request ? badge(item.request.state_label, item.request.state_tone) : badge('Non contacté', 'neutral'))),
       el('div', { class: 'broker-actions' },
