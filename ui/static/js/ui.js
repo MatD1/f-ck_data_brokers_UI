@@ -1,4 +1,4 @@
-import { getLanguage, translate } from './i18n.js';
+import { applyLanguage, getLanguage, translate } from './i18n.js';
 
 const TONE_CLASSES = {
   neutral: 'tone-neutral',
@@ -136,7 +136,7 @@ export function setBusy(buttonNode, busy, label = 'En cours…') {
   if (busy) {
     buttonNode.dataset.original = buttonNode.textContent;
     buttonNode.disabled = true;
-    buttonNode.textContent = label;
+    buttonNode.textContent = translate(label);
   } else {
     buttonNode.disabled = false;
     if (buttonNode.dataset.original) buttonNode.textContent = buttonNode.dataset.original;
@@ -221,6 +221,8 @@ export function openModal({ title, subtitle = '', body, actions = [], wide = fal
     foot);
   dialog.append(shell);
   dialog.addEventListener('close', () => dialog.remove());
+  // Translate the complete modal before it becomes visible, including labels and hints.
+  applyLanguage(dialog);
   document.body.append(dialog);
   dialog.showModal();
   return { dialog, close };

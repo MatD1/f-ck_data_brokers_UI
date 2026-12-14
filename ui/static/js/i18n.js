@@ -733,6 +733,93 @@ Object.assign(EN, {
   "Lecture seule : les réglages ne peuvent pas être modifiés.": "Read-only: settings cannot be changed.",
 });
 
+// Complete UI messages, including modal and API feedback.
+Object.assign(EN, {
+  "Voir": "View",
+  "Importer la liste": "Import list",
+  "Rechercher un courtier": "Search for a broker",
+  "Statut": "Status",
+  "Tri": "Sort",
+  "Réponse en file": "Reply queued",
+  "Lettre": "Letter",
+  "Demande mise à jour.": "Request updated.",
+  "Tout marquer": "Mark all",
+  "Envoi terminé.": "Sending complete.",
+  "Envoi interrompu ou incomplet.": "Sending interrupted or incomplete.",
+  "profil non renseigné": "profile not set",
+  "Laisser vide pour les prochains courtiers": "Leave blank for the next brokers",
+  "Tout supprimer, compte inclus. Cette action est irréversible et doit être confirmée.": "Delete everything, including the account. This action is irreversible and must be confirmed.",
+  "Vérifier les courtiers concernés": "Preview matching brokers",
+  "La génération écrit des lettres dans state.json et des fichiers .eml dans outbox. Aucun e-mail n'est envoyé.": "Generation writes letters to state.json and .eml files to outbox. No email is sent.",
+  "Filtrer par nom": "Filter by name",
+  "Même logique que --match du CLI : une sous-chaîne du nom.": "Same as the CLI --match option: part of the broker name.",
+  "Générer pour les courtiers sans e-mail (formulaires à remplir vous-même).": "Generate requests for brokers without email addresses (forms you complete yourself).",
+  "Vérification…": "Checking…",
+  "Aucun courtier éligible avec ces critères.": "No eligible brokers match these criteria.",
+  "Écrire à une plateforme": "Write to a platform",
+  "Générer des lettres": "Generate letters",
+  "Une plateforme n’est contactée que si vous la nommez explicitement.": "A platform is contacted only if you explicitly name it.",
+  "Les courtiers déjà contactés sont ignorés, comme avec le CLI.": "Previously contacted brokers are skipped, as in the CLI.",
+  "Tout supprimer, compte inclus ?": "Delete everything, including the account?",
+  "La lettre demandera la fermeture du compte et la suppression de tout son contenu. Téléchargez d’abord vos données. Cette action ne peut pas être annulée.": "The letter will request account closure and deletion of all its contents. Download your data first. This action cannot be undone.",
+  "Continuer": "Continue",
+  "Lancer la routine": "Run routine",
+  "Tout ce qui ne demande aucune décision, en une fois.": "Everything that needs no decision, in one step.",
+  "Rafraîchit la liste des courtiers (ou utilise la liste livrée en mode hors ligne).": "Refreshes the broker list (or uses the bundled list in offline mode).",
+  "Écrit les prochaines lettres, sans envoyer.": "Writes the next letters without sending them.",
+  "Prépare les formulaires et les relances dues.": "Prepares forms and overdue reminders.",
+  "Régénère send.html et forms.html.": "Regenerates send.html and forms.html.",
+  "Nombre de nouvelles lettres": "Number of new letters",
+  "Aucun e-mail ne part. Aucune pièce d’identité n’est demandée.": "No email is sent. No identity document is requested.",
+  "Lancer": "Run",
+  "Routine en cours…": "Running routine…",
+  "Nom du courtier": "Broker name",
+  "Import de la liste…": "Importing list…",
+  "Modifier le suivi": "Edit follow-up",
+  "Cette modification remplace le texte du message dans la file. Elle ne change pas l’état de la demande ni les échéances déjà calculées.": "This replaces the queued message text. It does not change request status or existing deadlines.",
+  "Corps du message": "Message body",
+  "Suivi modifié.": "Follow-up updated.",
+  "Le message sera retiré de la file d’envoi. Une mise en demeure ou une relance déjà rédigée ne sera plus envoyée, mais la date d’échéance reste inchangée dans l’état.": "The message will be removed from the send queue. A prepared final notice or reminder will no longer be sent, but the stored deadline stays unchanged.",
+  "Suivi retiré de la file.": "Follow-up removed from the queue.",
+  "Collez ici la réponse complète du courtier, sujet compris…": "Paste the full broker reply here, including its subject…",
+  "Classification…": "Classifying…",
+  "Copier la réponse": "Copy reply",
+  "Copier": "Copy",
+  "Suivi": "Follow-up",
+  "2 à 12 mots de la réponse, sans nom, chiffre, adresse ni lien": "2 to 12 words from the reply, without names, numbers, addresses or links",
+  "Aucune nouvelle réponse.": "No new replies.",
+  "Préparation…": "Preparing…",
+  "Réglages de messagerie enregistrés.": "Mail settings saved.",
+  "Réglages supprimés : retour à la détection automatique et aux variables d’environnement.": "Settings cleared: automatic detection and environment variables restored.",
+  "Jeton d'accès": "Access token",
+  "Ce jeton n'est pas valide.": "This token is invalid.",
+  "Le jeton reste le même après un redémarrage : il est enregistré dans le dossier de données et le navigateur le conserve. Copiez-le depuis les logs du conteneur, ou ouvrez l'URL complète avec #t=…": "The token stays the same after restart: it is saved in the data directory and remembered by the browser. Copy it from the service logs, or open the full URL containing #t=…",
+  "Vérifiez que le conteneur ou python -m fdb_web tourne toujours.": "Check that the container or python -m fdb_web is still running.",
+  "Le jeton n'est plus valide. Collez le jeton courant ou ouvrez l'URL avec #t=…": "The token is no longer valid. Paste the current token or open the URL containing #t=…",
+  "Cette page n'a pas encore de jeton. Ouvrez l'URL complète avec #t=… ou collez le jeton ci-dessous.": "This page does not yet have a token. Open the full URL containing #t=… or paste the token below.",
+  "Le jeton d'accès n'est pas valide. Collez le jeton courant ou ouvrez l'URL avec #t=…": "The access token is invalid. Paste the current token or open the URL containing #t=…",
+  "Le fichier d'état n'est pas un objet JSON valide.": "The state file is not a valid JSON object.",
+  "Le profil dans state.json est invalide.": "The profile in state.json is invalid.",
+  "La liste des courtiers dans state.json est invalide.": "The broker list in state.json is invalid.",
+  "Les demandes dans state.json sont invalides.": "The requests in state.json are invalid.",
+  "Le port doit être un nombre entre 1 et 65535.": "The port must be a number between 1 and 65535.",
+  "Courtier inconnu": "Unknown broker",
+  "Signalé": "Reported",
+  "aucune adresse de confidentialité publiée ; utilisez leur page": "no published privacy email address; use their page",
+  "la liste livrée avec l'outil": "the bundled list",
+  "Indiquez un nom ou des clés de courtiers.": "Enter a name or broker keys.",
+  "La demande est clôturée ; vérifiez avant d'envoyer.": "The request is closed; check before sending.",
+  "Collez d'abord la réponse du courtier.": "Paste the broker reply first.",
+  "Référence introuvable : précisez-la ou incluez le sujet de la demande.": "Reference not found: specify it or include the request subject.",
+  "Demande introuvable.": "Request not found.",
+  "La lettre n'a pas encore été envoyée.": "The letter has not been sent yet.",
+  "La réponse est dans la file d'envoi ; l'état answered ne signifie pas qu'elle a été envoyée.": "The reply is in the send queue; the answered status does not mean it was sent.",
+  "L'échéance de 7 jours court à partir de la rédaction de la mise en demeure, pas de son envoi.": "The seven-day deadline starts when the final notice is drafted, not when it is sent.",
+  "Fournisseur IMAP inconnu. Renseignez l'adresse du serveur IMAP dans les paramètres de lancement.": "Unknown IMAP provider. Enter the IMAP server address in the startup settings.",
+  "Mode hors ligne : la liste livrée a été utilisée.": "Offline mode: the bundled list was used.",
+  "Hôte non autorisé.": "Host not allowed."
+});
+
 const EN_BY_NORMALIZED = {};
 for (const [key, value] of Object.entries(EN)) EN_BY_NORMALIZED[normalize(key)] = value;
 
@@ -790,6 +877,10 @@ function translateNode(node) {
   if (node.nodeType === 3) {
     const translated = translate(node.nodeValue);
     if (translated !== node.nodeValue) node.nodeValue = translated;
+    return;
+  }
+  if (node.nodeType === 11) {
+    for (const child of Array.from(node.childNodes || [])) translateNode(child);
     return;
   }
   if (node.nodeType !== 1) return;

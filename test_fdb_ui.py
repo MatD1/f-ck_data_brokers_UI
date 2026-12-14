@@ -514,6 +514,29 @@ class SmtpCase(unittest.TestCase):
 
 class StaticCase(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'node is not installed; optional frontend translation check skipped')
+    def test_modal_translations_and_french_preference(self):
+        script = (
+            "import fs from 'node:fs';"
+            "globalThis.document={documentElement:{},body:{childNodes:[]}};"
+            "globalThis.localStorage={getItem:()=>null,setItem:()=>{}};"
+            "const src=fs.readFileSync('./ui/static/js/i18n.js','utf8');"
+            "const i=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));"
+            "i.initI18n();"
+            "const labels=['Générer des lettres','Filtrer par nom','Lancer la routine','Modifier le suivi','Tout supprimer, compte inclus ?','Nom du courtier'];"
+            "const texts=labels.map(nodeValue=>({nodeType:3,nodeValue}));"
+            "i.applyLanguage({nodeType:11,childNodes:texts});"
+            "process.stdout.write(texts.map(n=>n.nodeValue).join('|'));"
+            "i.setLanguage('fr');process.stdout.write('|'+i.translate(labels[0]));"
+        )
+        result = subprocess.run(
+            ['node', '--input-type=module', '-e', script],
+            cwd=Path(fdb_ui.__file__).resolve().parent,
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, 'Generate letters|Filter by name|Run routine|Edit follow-up|Delete everything, including the account?|Broker name|Générer des lettres')
+
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed; optional frontend translation check skipped')
     def test_english_default_and_saved_french(self):
         script = (
             "import fs from 'node:fs';"
