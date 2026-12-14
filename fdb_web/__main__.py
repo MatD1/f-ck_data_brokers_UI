@@ -16,7 +16,7 @@ def main(argv=None):
         prog='fdb_web',
         description="Interface web locale pour f*ck_data_brokers.",
     )
-    parser.add_argument('--host', default='0.0.0.0', help='adresse IPv4 d ecoute (defaut : 0.0.0.0)')
+    parser.add_argument('--host', default='127.0.0.1', help='bind address (default: 127.0.0.1)')
     parser.add_argument('--port', type=int, default=8080, help='port (defaut : 8080)')
     parser.add_argument('--public-url', default=os.environ.get('FDB_UI_PUBLIC_URL') or '',
                         help='URL affichee et autorisee (defaut : http://127.0.0.1:8080/)')
@@ -83,7 +83,7 @@ def main(argv=None):
     print('  f*ck_data_brokers — interface web locale')
     print('  État      : %s' % (cfg.state_home / 'state.json'))
     print('  Écoute    : %s/' % public)
-    print('  Accès     : %s' % url)
+    print('  Accès     : use --print-token to retrieve the private access URL')
     print('  Jeton     : %s' % (('persistant (%s)' % cfg.token_detail) if cfg.token_persistent
                                else cfg.token_detail))
     if cfg.offline:

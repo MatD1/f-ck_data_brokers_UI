@@ -148,13 +148,14 @@ def state_lock():
         if _STATE_LOCK_DEPTH == 0:
             try:
                 folder = home() / 'outbox'
-                folder.mkdir(parents=True, exist_ok=True)
+                folder.mkdir(mode=0o700, parents=True, exist_ok=True)
                 _STATE_LOCK_HANDLE = open(folder / '.state.lock', 'a+')
                 fcntl.flock(_STATE_LOCK_HANDLE.fileno(), fcntl.LOCK_EX)
-            except OSError:
+            except OSError as problem:
                 if _STATE_LOCK_HANDLE is not None:
                     _STATE_LOCK_HANDLE.close()
                 _STATE_LOCK_HANDLE = None
+                raise Oops('Could not acquire the state lock. Nothing was changed.') from problem
         _STATE_LOCK_DEPTH += 1
         try:
             yield

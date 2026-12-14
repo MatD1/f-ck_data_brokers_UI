@@ -74,6 +74,21 @@ class FlaskCase(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
         response.close()
 
+    def test_confirmation_requires_json_boolean(self):
+        for value in ('false', 'true', 1, [], {}):
+            self.assertEqual(self.request('POST', '/api/send/smtp', {'confirm': value})[0], 400)
+        self.assertEqual(self.request('POST', '/api/inbox', {'confirm': 'false'})[0], 400)
+
+    def test_internal_errors_do_not_disclose_exception_details(self):
+        from unittest import mock
+        service = self.app.extensions['fdb_service']
+        marker = 'private exception marker'
+        with mock.patch.object(service, 'dashboard', side_effect=RuntimeError(marker)):
+            status, data = self.request('GET', '/api/dashboard')
+        self.assertEqual(status, 500)
+        self.assertNotIn(marker.encode(), data)
+        self.assertIsNone(json.loads(data)['error']['detail'])
+
     def test_host_and_origin_are_checked(self):
         self.assertEqual(self.request('GET', '/api/meta', headers={'Host': 'evil.example'})[0], 421)
         self.assertEqual(self.request('POST', '/api/replies/classify', {'text': 'x'}, headers={'Origin': 'http://evil.example'})[0], 403)
@@ -230,6 +245,14 @@ class TokenPersistenceCase(unittest.TestCase):
         second = WebConfig(host='127.0.0.1', port=8080, allow_scheduler=False)
         self.assertEqual(second.token, first.token)
         self.assertEqual(second.token_source, 'file')
+
+    def test_existing_token_permissions_are_restricted(self):
+        first = WebConfig(host='127.0.0.1', port=8080, allow_scheduler=False)
+        path = self.home / 'ui_token'
+        path.chmod(0o644)
+        second = WebConfig(host='127.0.0.1', port=8080, allow_scheduler=False)
+        self.assertEqual(first.token, second.token)
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
 
     def test_environment_token_wins_and_is_not_written(self):
         os.environ['FDB_UI_TOKEN'] = 'fixed-token-for-tests'

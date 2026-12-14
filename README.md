@@ -368,7 +368,7 @@ python scripts/preflight.py --json
 
 ## Docker (optional)
 
-The repository ships a small `python:3.12-slim` image published at `ghcr.io/lolo1580/f-ck_data_brokers_ui`, plus a Compose service.
+The inherited Docker files are retained for local builds. This fork uses native Python/systemd deployment and does not publish a Docker image. The upstream registry image is not this fork's code.
 
 ```bash
 docker compose pull
@@ -407,7 +407,7 @@ For local development, build the image instead of pulling it with:
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
-Stop the service with `docker compose down`; the named volume is kept. `docker compose down -v` also deletes the data volume. See `docs/DOCKER.md` for backups, LAN access and security notes. The CI workflow runs the tests on every push/PR and publishes `linux/amd64`/`linux/arm64` images to GHCR on `main` and `v*` tags.
+Stop the service with `docker compose down`; the named volume is kept. `docker compose down -v` also deletes the data volume. See `docs/DOCKER.md` for backups, LAN access and security notes. The CI workflow runs tests and a dependency vulnerability audit on every push/PR; it does not publish images.
 
 ## Tests
 

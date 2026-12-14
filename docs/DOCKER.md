@@ -213,23 +213,6 @@ Un digest épingle aussi les architectures et empêche toute mise à jour
 automatique : il faut le changer à la main. Chaque image publiée par la CI est
 signée keyless ; la commande de vérification est dans `docs/CI.md`.
 
-## Publication GHCR et CI
+## CI for this fork
 
-Le workflow `.github/workflows/docker-publish.yml` exécute les tests sur chaque `push` et `pull_request`, puis publie l’image sur `ghcr.io/lolo1580/f-ck_data_brokers_ui` lors des pushs sur `main` et des tags `v*` :
-
-- `latest` sur la branche par défaut ;
-- tags semver (`v1.2.3`) ;
-- tags SHA ;
-- `linux/amd64` et `linux/arm64` via QEMU/Buildx ;
-- cache GitHub `type=gha`, provenance et SBOM.
-
-Le package GHCR peut être privé : dans ce cas, `docker login ghcr.io` est nécessaire. La CI n’utilise aucun secret SMTP.
-
-## Tests dans l’image
-
-```bash
-docker build -t fdb-ui:test .
-docker run --rm fdb-ui:test python -m unittest
-```
-
-Les tests utilisent des dossiers temporaires et des serveurs simulés. Le test JavaScript optionnel est ignoré si Node n’est pas présent dans l’image. Aucun message réel n’est envoyé et aucun registre n’est téléchargé.
+The inherited registry image belongs to upstream, not this fork. This fork does not publish Docker images. Build locally from the reviewed source if you choose Docker; the supported deployment here is native Python/systemd. See [CI](CI.md) for security checks. No SMTP credentials are used in CI.
