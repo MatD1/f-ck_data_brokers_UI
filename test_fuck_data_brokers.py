@@ -185,6 +185,64 @@ class Case(unittest.TestCase):
             'stays open with the Data Privacy team under reference #0000.')
         self.assertEqual(fdb.classify(status), 'received')
 
+    def test_security_shared_mail_and_moved_address(self):
+        request = self.sent_request()
+        broker = self.state['brokers'][request['broker']]
+        broker['email'] = 'broker@gmail.com'
+        result = fdb.read_reply(self.state, request['ref'],
+                                'This mailbox is not monitored. Please send your request to stranger@gmail.com instead.')
+        self.assertEqual(result['kind'], 'moved')
+        self.assertEqual(broker['email'], 'broker@gmail.com')
+        self.assertEqual(request['state'], 'sent')
+        self.assertFalse(fdb.trusted_sender('stranger@gmail.com', broker['email']))
+        self.assertTrue(fdb.trusted_sender('broker@gmail.com', broker['email']))
+        self.assertTrue(fdb.trusted_sender('noreply@broker.example.com', 'privacy@broker.example.com'))
+        self.assertFalse(fdb.trusted_sender('privacy@broker.example.com.evil.net', 'privacy@broker.example.com'))
+        self.assertFalse(fdb.trusted_sender('', ''))
+
+    def test_security_learned_rules_cannot_override_demands(self):
+        taught = [['done', 'in the purge queue']]
+        self.assertEqual(fdb.classify('Your file is in the purge queue.', taught), 'done')
+        self.assertEqual(fdb.classify('Your file is in the purge queue. Please send a copy of your passport.', taught), 'wants_id')
+        self.assertEqual(fdb.classify('We have received your request.', [['done', 'your request']]), 'received')
+        with self.assertRaises(fdb.Oops):
+            fdb.teach(self.state, 'done', 'your request')
+        for kind, phrase in fdb.LEARNED:
+            fdb.teach(self.state, kind, phrase)
+
+    def test_security_send_limits_and_https_forms(self):
+        self.person()
+        fdb.prepare(self.state, 2)
+        with mock.patch.object(fdb, 'smtp_send') as sender:
+            with self.assertRaises(fdb.Oops):
+                fdb.send_all(self.state, -1)
+            sender.assert_not_called()
+        for value in (-1, 0, 501, True, 1.5, 'bad'):
+            with self.assertRaises(fdb.Oops):
+                fdb.how_many({'limit': value}, 20)
+        self.assertEqual(fdb.how_many({}, 20), 20)
+        self.assertEqual(fdb.how_many({'limit': '500'}, 20), 500)
+        self.assertEqual(fdb.form_url({'rights_url': 'http://broker.example.com/privacy'}), 'https://broker.example.com/privacy')
+
+    def test_security_sender_authentication_failures(self):
+        from email.message import EmailMessage
+        msg = EmailMessage()
+        msg['Authentication-Results'] = 'mx.example.com; dmarc=fail; spf=fail'
+        msg['Authentication-Results'] = 'mx.example.com; dmarc=pass'
+        self.assertTrue(fdb.fails_sender_checks(msg))
+        msg = EmailMessage()
+        msg['Authentication-Results'] = 'mx.example.com; spf=fail; dkim=pass'
+        self.assertFalse(fdb.fails_sender_checks(msg))
+
+    def test_security_state_file_is_private_at_replacement(self):
+        old_replace = os.replace
+        def inspect(src, dest):
+            self.assertEqual(Path(src).stat().st_mode & 0o777, 0o600)
+            old_replace(src, dest)
+        with mock.patch.object(fdb.os, 'replace', side_effect=inspect):
+            fdb.save(self.state)
+        self.assertEqual(fdb.load(), self.state)
+
     def test_a_reply_it_cannot_read_is_taught_once_and_read_from_then_on(self):
         request = self.sent_request('california')
         odd = 'Your file is now in the purge queue with our vendor.'
