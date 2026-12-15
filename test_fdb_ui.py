@@ -216,6 +216,25 @@ class ServiceCase(unittest.TestCase):
         exported = json.loads(self.service.export_state())
         self.assertEqual(exported, fdb.load())
 
+    def test_australian_profile_letter_and_regulator(self):
+        result = self.service.save_profile({
+            'name': 'Avery Exampleton', 'email': 'avery@example.com',
+            'city': 'Sydney', 'region': 'NSW', 'country': 'Australia',
+            'place': 'australia',
+        })
+        self.assertEqual(result['profile']['law'], 'au_privacy')
+        self.assertEqual(result['profile']['deadline_days'], 30)
+        self.add()
+        ref = self.generate()['letters'][0]['ref']
+        request = self.service.get_request(ref)
+        self.assertEqual(request['law'], 'au_privacy')
+        self.assertIn('Privacy Act 1988', request['body'])
+        self.assertIn('7.6', request['body'])
+        self.assertIn('11.2', request['body'])
+        self.assertIn('OAIC', request['regulator']['label'])
+        self.assertIn('oaic.gov.au', request['regulator']['how'])
+        self.assertEqual(request['deadline_days'], 30)
+
     def test_swiss_nldp_profile_and_letter(self):
         result = self.service.save_profile({
             'name': 'Avery Exampleton', 'email': 'avery@example.com',
@@ -494,6 +513,49 @@ class SmtpCase(unittest.TestCase):
 
 
 class StaticCase(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed; optional frontend translation check skipped')
+    def test_modal_translations_and_french_preference(self):
+        script = (
+            "import fs from 'node:fs';"
+            "globalThis.document={documentElement:{},body:{childNodes:[]}};"
+            "globalThis.localStorage={getItem:()=>null,setItem:()=>{}};"
+            "const src=fs.readFileSync('./ui/static/js/i18n.js','utf8');"
+            "const i=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));"
+            "i.initI18n();"
+            "const labels=['Générer des lettres','Filtrer par nom','Lancer la routine','Modifier le suivi','Tout supprimer, compte inclus ?','Nom du courtier'];"
+            "const texts=labels.map(nodeValue=>({nodeType:3,nodeValue}));"
+            "i.applyLanguage({nodeType:11,childNodes:texts});"
+            "process.stdout.write(texts.map(n=>n.nodeValue).join('|'));"
+            "i.setLanguage('fr');process.stdout.write('|'+i.translate(labels[0]));"
+        )
+        result = subprocess.run(
+            ['node', '--input-type=module', '-e', script],
+            cwd=Path(fdb_ui.__file__).resolve().parent,
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, 'Generate letters|Filter by name|Run routine|Edit follow-up|Delete everything, including the account?|Broker name|Générer des lettres')
+
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed; optional frontend translation check skipped')
+    def test_english_default_and_saved_french(self):
+        script = (
+            "import fs from 'node:fs';"
+            "globalThis.document={documentElement:{},body:{childNodes:[]}};"
+            "let saved=null;globalThis.localStorage={getItem:()=>saved,setItem:()=>{}};"
+            "const src=fs.readFileSync('./ui/static/js/i18n.js','utf8');"
+            "const i=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));"
+            "process.stdout.write(i.initI18n()+'|'+i.translate('Australie')+'|');"
+            "saved='fr';process.stdout.write(i.initI18n()+'|'+i.translate('Australie')+'|');"
+            "saved='en';process.stdout.write(i.initI18n());"
+        )
+        result = subprocess.run(
+            ['node', '--input-type=module', '-e', script],
+            cwd=Path(fdb_ui.__file__).resolve().parent,
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, 'en|Australia|fr|Australie|en')
+
     @unittest.skipUnless(shutil.which('node'), 'node is not installed; optional frontend translation check skipped')
     def test_english_translation_catalog(self):
         script = (

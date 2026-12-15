@@ -16,7 +16,7 @@ def payload():
 
 
 def confirm(data, code, message):
-    if not data.get('confirm'):
+    if data.get('confirm') is not True:
         raise service.UiError(message, code, 400)
 
 

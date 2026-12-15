@@ -1,9 +1,12 @@
 import { api, apiDownload } from './api.js';
+import { getLanguage, translate } from './i18n.js';
 import {
   el, badge, button, card, field, alertBox, emptyState, spinner, toast,
   copyButton, openModal, confirmDialog, formatDate, dueText,
   externalLink, debounce, plural, downloadBlob, errorText,
 } from './ui.js';
+
+const local = (fr, en) => getLanguage() === 'en' ? en : fr;
 
 const ROUTES = {
   profile: '#/profile',
@@ -28,7 +31,7 @@ function pageHead(title, subtitle, actions = []) {
 function profileLine(profile) {
   if (!profile) return 'Renseignez votre profil pour commencer.';
   const where = profile.where ? ' · ' + profile.where : '';
-  return profile.name + where + ' · ' + profile.law_label;
+  return profile.name + where + ' · ' + translate(profile.law_label);
 }
 
 function stateBadge(row) {
@@ -276,6 +279,7 @@ export async function brokers(root, ctx, params = { params: {} }) {
         el('div', { class: 'broker-title' }, el('strong', {}, item.name), badge(item.source_label, item.kind === 'platform' ? 'info' : 'neutral')),
         el('div', { class: 'broker-meta' },
           item.email ? el('span', { class: 'mono' }, item.email) : el('span', { class: 'muted' }, item.form_url ? 'Formulaire seulement' : 'Aucun contact'),
+          item.needs_review ? badge(local('Adresse à vérifier', 'Address needs review'), 'warning') : null,
           item.only && item.only.length ? badge('Limité : ' + item.only.join(', '), 'warning') : null,
           item.request ? badge(item.request.state_label, item.request.state_tone) : badge('Non contacté', 'neutral'))),
       el('div', { class: 'broker-actions' },
@@ -574,7 +578,7 @@ function smtpView(data, ctx, render, lastResult) {
         resultHost),
       card(
         el('div', { class: 'card-head' }, el('h2', {}, 'Ce qui va partir')),
-        el('p', {}, plural(data.counts.followups, 'réponse/relance') + ' en premier, puis jusqu’à ' + (Number(limit.value) || 20) + ' lettre(s) initiale(s).'),
+        el('p', {}, plural(data.counts.followups, 'réponse/relance') + local(' en premier, puis jusqu’à ', ' first, then up to ') + (Number(limit.value) || 20) + local(' lettre(s) initiale(s).', ' initial letters.')),
         el('p', { class: 'muted small' }, 'Chaque message est enregistré dès que le serveur l’accepte. Une coupure ne provoque pas de second envoi. Comptez environ 2 secondes par message.'),
         smtp.help ? el('p', { class: 'note' }, smtp.help) : null,
         smtp.offline ? alertBox('info', 'Mode hors ligne : l’envoi SMTP est désactivé. Utilisez mailto, Gmail ou Copier.') : null)));
@@ -586,7 +590,7 @@ function sendResult(result) {
   return el('div', { class: result.ok ? 'success-box' : 'warning-box' },
     el('h3', {}, result.ok ? 'Envoi terminé' : (result.partial ? 'Envoi partiel' : 'Envoi interrompu')),
     result.error ? el('p', {}, result.error) : null,
-    el('p', {}, plural(result.sent ? result.sent.length : 0, 'message') + ' parti(s), ' + plural(result.remaining, 'élément') + ' restant(s).'),
+    el('p', {}, plural(result.sent ? result.sent.length : 0, 'message') + local(' parti(s), ', ' sent, ') + plural(result.remaining, 'élément') + local(' restant(s).', ' remaining.')),
     sent);
 }
 
@@ -638,7 +642,7 @@ async function openFormsGenerate(ctx) {
       { label: 'Annuler', kind: 'ghost' },
       { label: 'Générer', kind: 'primary', onClick: async () => {
         const result = await api('/api/forms/generate', { method: 'POST', body: { limit: Number(limit.value) || 10 } });
-        toast(plural(result.written, 'formulaire') + ' préparé(s).', 'success');
+        toast(plural(result.written, 'formulaire') + local(' préparé(s).', ' prepared.'), 'success');
         await ctx.refresh();
         return true;
       } },
@@ -678,7 +682,7 @@ function openGenerateDialog(ctx, defaults = {}) {
       } });
       preview.replaceChildren(
         el('p', {}, plural(result.counts.eligible, 'courtier éligible')),
-        result.items.length ? el('ul', { class: 'privacy-list' }, result.items.slice(0, 10).map((item) => el('li', {}, item.name + (item.email ? ' <' + item.email + '>' : ' (formulaire)')))) : el('p', { class: 'muted' }, 'Aucun courtier éligible avec ces critères.'));
+        result.items.length ? el('ul', { class: 'privacy-list' }, result.items.slice(0, 10).map((item) => el('li', {}, item.name + (item.email ? ' <' + item.email + '>' : local(' (formulaire)', ' (form)'))))) : el('p', { class: 'muted' }, 'Aucun courtier éligible avec ces critères.'));
     } catch (error) { showError(errorHost, error); preview.replaceChildren(); }
   };
   forms.addEventListener('change', () => { if (forms.checked) everything.checked = false; });
@@ -705,7 +709,7 @@ function openGenerateDialog(ctx, defaults = {}) {
           forms: forms.checked,
           everything: everything.checked,
         } });
-        toast(plural(result.written, 'lettre') + ' générée(s).', result.written ? 'success' : 'info');
+        toast(plural(result.written, 'lettre') + local(' générée(s).', ' generated.'), result.written ? 'success' : 'info');
         if (result.written) {
           ctx.navigate(result.forms ? '#/forms' : '#/requests?state=draft');
         }
@@ -733,8 +737,8 @@ function openRoutineDialog(ctx) {
       { label: 'Annuler', kind: 'ghost' },
       { label: 'Lancer', kind: 'primary', busyLabel: 'Routine en cours…', onClick: async () => {
         const result = await api('/api/routine', { method: 'POST', body: { limit: Number(limit.value) || 20 } });
-        toast('Routine terminée : ' + plural(result.letters_written, 'lettre') + ', ' + plural(result.reminders_written, 'relance') + '.', 'success');
-        if (result.notes && result.notes.length) toast(result.notes.join(' '), 'info', 7000);
+        toast(local('Routine terminée : ', 'Routine complete: ') + plural(result.letters_written, 'lettre') + ', ' + plural(result.reminders_written, 'relance') + '.', 'success');
+        if (result.notes && result.notes.length) toast(result.notes.map(translate).join(' '), 'info', 7000);
         await ctx.refresh();
         return true;
       } },
@@ -773,7 +777,7 @@ function openImportDialog(ctx) {
     try {
       const result = await api('/api/brokers/import', { method: 'POST', body: { mode } });
       report.replaceChildren(
-        el('p', { class: 'success-text' }, plural(result.new, 'nouveau courtier') + ' ajouté(s).'),
+        el('p', { class: 'success-text' }, plural(result.new, 'nouveau courtier') + local(' ajouté(s).', ' added.')),
         el('div', { class: 'meta-grid' },
           metaItem('Source', result.from || '—'),
           metaItem('Dans la liste', result.in_registry),
@@ -821,7 +825,7 @@ function openEditMailDialog(ctx, item) {
   const body = el('textarea', { class: 'input textarea', rows: 14, value: item.body || '' });
   openModal({
     title: 'Modifier le suivi',
-    subtitle: (item.label_text || item.label) + ' · ' + (item.to || 'destinataire absent'),
+    subtitle: translate(item.label_text || item.label) + ' · ' + (item.to || translate('destinataire absent')),
     wide: true,
     body: el('div', { class: 'stack' },
       alertBox('warning', 'Cette modification remplace le texte du message dans la file. Elle ne change pas l’état de la demande ni les échéances déjà calculées.'),
@@ -1017,7 +1021,7 @@ async function inboxPanel(ctx) {
       const result = await api('/api/inbox', { method: 'POST', body: { password: password.value, confirm: true } });
       password.value = '';
       resultHost.replaceChildren(inboxResults(result, ctx));
-      toast(result.counts.messages ? plural(result.counts.messages, 'message') + ' traité(s).' : 'Aucune nouvelle réponse.', 'success');
+      toast(result.counts.messages ? plural(result.counts.messages, 'message') + local(' traité(s).', ' processed.') : 'Aucune nouvelle réponse.', 'success');
     } catch (error) {
       showError(resultHost, error);
       toast(errorText(error), 'error');
@@ -1027,7 +1031,7 @@ async function inboxPanel(ctx) {
     }
   } });
   const setup = context.imap.known
-    ? el('p', { class: 'muted small' }, 'Serveur : ' + context.imap.host + ' · compte : ' + (context.imap.user || context.imap.from || 'profil non renseigné'))
+    ? el('p', { class: 'muted small' }, local('Serveur : ', 'Server: ') + context.imap.host + local(' · compte : ', ' · account: ') + (context.imap.user || context.imap.from || translate('profil non renseigné')))
     : alertBox('warning', "Aucun serveur IMAP connu. Relancez l'interface avec --imap-host, ou utilisez l'onglet Analyser une réponse.");
   return el('div', { class: 'stack' },
     card(
@@ -1044,7 +1048,7 @@ async function inboxPanel(ctx) {
 function inboxResults(result, ctx) {
   if (!result.messages.length) return emptyState('Aucune nouvelle réponse', 'La boîte a été lue ; aucun message portant une référence connue n’a été trouvé.');
   return el('div', { class: 'stack' },
-    el('p', { class: 'muted small' }, plural(result.counts.messages, 'message') + ' traité(s), ' + plural(result.counts.answers, 'réponse') + ' préparée(s).'),
+    el('p', { class: 'muted small' }, plural(result.counts.messages, 'message') + local(' traité(s), ', ' processed, ') + plural(result.counts.answers, 'réponse') + local(' préparée(s).', ' prepared.')),
     result.messages.map((message) => {
       const answer = message.answer;
       return card(
@@ -1114,7 +1118,7 @@ function chaseResult(result) {
   return el('div', { class: 'stack' },
     reminders || '',
     complaints || '',
-    result.suppressed_no_email ? alertBox('info', plural(result.suppressed_no_email, 'demande sans e-mail') + ' ne peut pas recevoir de relance. Utilisez la page du formulaire et la procédure de plainte.') : '',
+    result.suppressed_no_email ? alertBox('info', plural(result.suppressed_no_email, 'demande sans e-mail') + local(' ne peut pas recevoir de relance. Utilisez la page du formulaire et la procédure de plainte.', ' cannot receive reminders. Use the form page and complaint procedure.')) : '',
     el('p', { class: 'muted small' }, result.note || ''));
 }
 
@@ -1158,7 +1162,7 @@ function mailSettingsCard(mail, ctx) {
     el('div', { class: 'card-head' }, el('h2', {}, 'Messagerie'),
       badge(mail.password_environment ? 'Mot de passe dans l’environnement' : 'Mot de passe non stocké',
         mail.password_environment ? 'success' : 'neutral')),
-    el('p', { class: 'muted small' }, 'Enregistré dans ' + mail.file + ' (droits 0600) et utilisé aussi par le CLI et le serveur MCP. Le mot de passe d’application n’est jamais enregistré : il est demandé à chaque envoi, ou lu dans FDB_SMTP_PASS.'),
+    el('p', { class: 'muted small' }, local('Enregistré dans ', 'Saved in ') + mail.file + local(' (droits 0600) et utilisé aussi par le CLI et le serveur MCP. Le mot de passe d’application n’est jamais enregistré : il est demandé à chaque envoi, ou lu dans FDB_SMTP_PASS.', ' (permissions 0600), also used by the CLI and MCP server. The app password is never saved: it is requested for each send or read from FDB_SMTP_PASS.')),
     el('div', { class: 'form-grid' },
       field('Serveur SMTP', host, 'Effectif : ' + (effective.smtp_host || 'non configuré') + ' · ' + mailSourceLabel(mail.sources.smtp_host)),
       field('Port SMTP', port, 'Effectif : ' + effective.smtp_port + ' · ' + mailSourceLabel(mail.sources.smtp_port)),
@@ -1216,7 +1220,7 @@ export async function settings(root, ctx) {
         card(
           el('div', { class: 'card-head' }, el('h2', {}, 'Routine planifiée')),
           data.scheduler && data.scheduler.enabled
-            ? el('p', {}, 'Toutes les ' + data.scheduler.interval_seconds + ' secondes, jusqu’à ' + data.scheduler.limit + ' lettres. Aucun envoi.')
+            ? el('p', {}, local('Toutes les ', 'Every ') + data.scheduler.interval_seconds + local(' secondes, jusqu’à ', ' seconds, up to ') + data.scheduler.limit + local(' lettres. Aucun envoi.', ' letters. No sending.'))
             : el('p', { class: 'muted' }, 'Désactivée.'),
           el('p', { class: 'muted small' }, 'La routine rafraîchit la liste, écrit les prochaines lettres, prépare les formulaires et les relances, et régénère les pages CLI. Elle n’envoie aucun e-mail.')),
         card(

@@ -102,6 +102,9 @@ def install_security(app):
 
     @app.errorhandler(service.UiError)
     def ui_error(problem):
+        if problem.status >= 500:
+            logger.error('Service error: %s', problem.code)
+            return _error(problem.status, problem.code, 'Une erreur interne est survenue.')
         return _error(problem.status, problem.code, problem.message, problem.detail, problem.field)
 
     @app.errorhandler(fdb.Oops)
@@ -121,5 +124,6 @@ def install_security(app):
 
     @app.errorhandler(Exception)
     def unexpected(problem):
-        logger.exception('Unhandled request error: %s', type(problem).__name__)
-        return _error(500, 'internal_error', 'Une erreur interne est survenue.', str(problem))
+        # Exception strings and tracebacks may contain email addresses or credentials.
+        logger.error('Unhandled request error: %s', type(problem).__name__)
+        return _error(500, 'internal_error', 'Une erreur interne est survenue.')

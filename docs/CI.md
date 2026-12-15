@@ -1,94 +1,22 @@
-# CI/CD GitHub Actions
+# Security CI
 
-Le workflow est dans `.github/workflows/docker-publish.yml`.
+This fork deploys natively with Python and systemd. The inherited Docker publishing workflow has been replaced in-place (the legacy filename is retained to prevent the old publisher running alongside CI). It does not publish images or deploy to production.
 
-## Déclencheurs
+On every push, pull request, manual run and weekly schedule on the default branch, CI installs the runtime dependencies in a fresh Python 3.12 environment, runs preflight and the full test suite including the repository privacy scanner, checks dependency consistency, and audits the installed runtime dependencies with pip-audit from a separate virtual environment. The audit fails on known vulnerabilities or errors; it is not a guarantee of security.
 
-- `push` sur `main` ;
-- `push` d’un tag `v*` ;
-- `pull_request`.
+Actions are pinned to full commit SHAs, checkout does not persist credentials, and the workflow receives read-only contents permission. No SMTP or UI tokens are required. Dependabot proposes dependency updates; review them and require passing checks before merging.
 
-## Jobs
-
-### `tests`
-
-Sur chaque push et pull request :
-
-- preflight `python scripts/preflight.py` ;
+## Local verification
 
 ```bash
-pip install -r requirements.txt
+python -m pip install --upgrade -r requirements.txt
+python -m pip check
+python scripts/preflight.py --skip-docker
 python -m unittest -v
+python -m pip install pip-audit==2.10.1
+python -m pip_audit --strict -r requirements.txt
 ```
 
-La suite couvre le CLI upstream, l’API Flask, les tests de sécurité, la persistance, les sauvegardes, le planificateur et nLPD. Le fichier `LICENSE` doit être présent.
+Before any production deployment: require green CI, back up the private state directory, record the deployed commit, install dependencies in a separate virtual environment, and preserve offline mode until live-mail testing is complete. Keep the reverse proxy private, use HTTPS and do not expose the backend port to the Internet.
 
-### `docker`
-
-Après succès des tests :
-
-- connexion à `ghcr.io` avec `GITHUB_TOKEN` ;
-- metadata `latest`, semver, SHA et branche ;
-- build multi-arch `linux/amd64,linux/arm64` sur `main`/tags ;
-- build `linux/amd64` sans push sur pull request ;
-- cache GitHub Actions `type=gha` ;
-- provenance et SBOM ;
-- signature keyless avec cosign (`id-token: write`).
-
-Le workflow signe le digest de l’image après le push. La signature est stockée
-dans le registre à côté de l’image.
-
-Image :
-
-```text
-ghcr.io/lolo1580/f-ck_data_brokers_ui
-```
-
-## Utilisation de l’image publiée
-
-```bash
-docker login ghcr.io
-docker compose pull
-docker compose up -d
-docker compose logs -f fdb-ui
-```
-
-Le package est public. S’il repasse en privé, `docker login ghcr.io` devient
-obligatoire ; pour le rendre public : package GHCR → Package settings → Change
-visibility.
-
-## Vérifier la signature
-
-```bash
-cosign verify ghcr.io/lolo1580/f-ck_data_brokers_ui:latest \
-  --certificate-identity-regexp '^https://github.com/lolo1580/f-ck_data_brokers_UI/.github/workflows/docker-publish.yml@refs/(heads/main|tags/v.*)$' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-```
-
-Le résultat doit contenir l’identité du workflow et l’émetteur OIDC GitHub.
-Sans cosign installé :
-
-```bash
-docker run --rm ghcr.io/sigstore/cosign/cosign:latest verify \
-  ghcr.io/lolo1580/f-ck_data_brokers_ui:latest \
-  --certificate-identity-regexp '^https://github.com/lolo1580/f-ck_data_brokers_UI/.github/workflows/docker-publish.yml@refs/(heads/main|tags/v.*)$' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-```
-
-## Dépendances
-
-`.github/dependabot.yml` ouvre chaque semaine des pull requests groupées pour
-pip, les GitHub Actions et l’image Docker de base. Les mises à jour passent par
-la CI et la protection de `main`.
-
-## Secrets
-
-Aucun secret SMTP n’est utilisé dans la CI. `FDB_SMTP_PASS` est uniquement une variable d’exécution locale/Docker, jamais un secret de build. Le token d’accès à l’UI est persistant (`/app/data/ui_token`) et affiché dans les logs du conteneur.
-
-## Build local
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
-```
-
-Cette variante construit `fdb-ui:local` au lieu de tirer l’image GHCR.
+The startup log no longer contains the access token. Run the existing print-token command explicitly as the service account to obtain the private access URL. Never paste that URL into logs, issues or public messages.

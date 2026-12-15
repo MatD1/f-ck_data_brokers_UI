@@ -186,7 +186,7 @@ def check_state(results, home):
             if extra:
                 results.fail('state.json', 'champs de profil inattendus : ' + ', '.join(sorted(extra)))
                 return
-            if profile.get('place') not in ('california', 'us_other', 'quebec', 'canada_other', 'eu', 'uk', 'brazil', 'switzerland', 'other'):
+            if profile.get('place') not in ('california', 'us_other', 'quebec', 'canada_other', 'eu', 'uk', 'brazil', 'switzerland', 'australia', 'other'):
                 results.fail('state.json', 'juridiction inconnue : ' + str(profile.get('place')))
                 return
         results.ok('state.json', '%s courtiers, %s demandes' % (len(state.get('brokers', {})), len(state.get('requests', {}))))
@@ -260,14 +260,15 @@ def shutil_which(name):
 def check_workflow(results):
     path = ROOT / '.github/workflows/docker-publish.yml'
     text = path.read_text(encoding='utf-8', errors='replace')
-    expected = ['ghcr.io/lolo1580/f-ck_data_brokers_ui', 'linux/amd64', 'linux/arm64',
-                'docker/build-push-action', 'GITHUB_TOKEN', 'packages: write', 'type=gha',
-                'id-token: write', 'cosign sign']
+    expected = ['contents: read', 'persist-credentials: false', 'pull_request:',
+                'pip_audit --strict', 'python" -m unittest -v', 'workflow_dispatch:']
     missing = [token for token in expected if token not in text]
-    if missing:
-        results.fail('Workflow CI', 'motifs absents : ' + ', '.join(missing))
+    unsafe = [token for token in ('packages: write', 'id-token: write',
+                                   'docker/build-push-action', 'pull_request_target:') if token in text]
+    if missing or unsafe:
+        results.fail('Workflow CI', 'Missing controls: ' + ', '.join(missing) + '; unsafe controls: ' + ', '.join(unsafe))
     else:
-        results.ok('Workflow CI', 'tests, GHCR, multi-arch, cache, signature')
+        results.ok('Workflow CI', 'read-only, regression tests, dependency audit, no publishing')
 
 
 def check_tests(results):

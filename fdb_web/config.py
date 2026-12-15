@@ -2,6 +2,7 @@
 import os
 import re
 import secrets
+import tempfile
 import urllib.parse
 from pathlib import Path
 
@@ -89,25 +90,32 @@ class WebConfig:
             stored = self.token_file.read_text(encoding='utf-8').strip()
         except (OSError, UnicodeDecodeError):
             return ''
-        return stored if TOKEN_PATTERN.match(stored) else ''
+        if not TOKEN_PATTERN.fullmatch(stored):
+            return ''
+        try:
+            os.chmod(self.token_file, 0o600)
+        except OSError:
+            return ''
+        return stored
 
     def _write_token(self, token):
         """Store the token with 0600 permissions; return False if the disk refuses."""
-        temporary = self.token_file.with_name(self.token_file.name + '.tmp')
+        temporary = None
         try:
-            self.token_file.parent.mkdir(parents=True, exist_ok=True)
-            handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            self.token_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            handle, name = tempfile.mkstemp(prefix='.ui-token-', dir=self.token_file.parent)
+            temporary = Path(name)
             with os.fdopen(handle, 'w', encoding='utf-8') as stream:
                 stream.write(token + '\n')
+                stream.flush()
+                os.fsync(stream.fileno())
             os.replace(temporary, self.token_file)
-            os.chmod(self.token_file, 0o600)
             return True
         except OSError:
-            try:
-                temporary.unlink()
-            except OSError:
-                pass
             return False
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
     @property
     def token_persistent(self):

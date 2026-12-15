@@ -14,3 +14,14 @@ outbox/
 data/
 *.log
 .fuck_data_brokers/
+
+# Local credentials, temporary files and private exports
+.env.*
+*.eml
+state-*.json
+state.bak
+fdb-state.json
+.ui-token-*
+.state-*.tmp
+ui_token.tmp
+mail.json.tmp

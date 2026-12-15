@@ -100,7 +100,7 @@ class Case(unittest.TestCase):
 
     def test_each_place_gets_its_own_law_and_the_letter_carries_no_street_address(self):
         cites = {'california': '1798.105', 'us_other': 'my state of residence', 'quebec': 'section 28.1', 'canada_other': 'Principle 4.3.8', 'eu': 'Article 17(1) of the General Data Protection Regulation',
-                 'uk': 'UK General Data Protection Regulation', 'brazil': 'Law No. 13,709/2018', 'other': 'your privacy policy'}
+                 'uk': 'UK General Data Protection Regulation', 'brazil': 'Law No. 13,709/2018', 'australia': 'Privacy Act 1988', 'other': 'your privacy policy'}
         for place, cite in cites.items():
             state = {'profile': None, 'brokers': {}, 'requests': {}}
             fdb.set_profile(state, 'Avery Exampleton', 'avery@example.com', 'Sampleville', 'CA', 'USA', place)
@@ -184,6 +184,108 @@ class Case(unittest.TestCase):
             'request. We are closing this ticket only because your question has been answered. Your removal request itself '
             'stays open with the Data Privacy team under reference #0000.')
         self.assertEqual(fdb.classify(status), 'received')
+
+    def test_security_quoted_replies_do_not_change_the_request(self):
+        request = self.sent_request()
+        self.assertEqual(fdb.classify('We have received your request.\n> Your information has been deleted.'), 'received')
+        self.assertEqual(fdb.classify('We have received your request.\nOn Monday, Avery wrote:\nPlease send a copy of your passport.'), 'received')
+        request['body'] += '\nPlease send a copy of your passport.'
+        result = fdb.read_reply(self.state, request['ref'], 'We have received your request.\n' + request['body'])
+        self.assertEqual(result['kind'], 'received')
+        self.assertEqual(request['state'], 'acknowledged')
+
+    def test_security_partial_or_pending_replies_do_not_close(self):
+        for text in ('Your Do Not Sell request has been processed.',
+                     'We did not find any records yet.',
+                     'We did not find your request in our records.',
+                     'We cannot confirm that your data has been deleted.'):
+            self.assertNotIn(fdb.classify(text), ('done', 'no_record'), text)
+        self.assertEqual(fdb.classify('Your information has been deleted.'), 'done')
+
+    def test_security_mcp_added_broker_requires_personal_review(self):
+        fdb.set_profile(self.state, 'Avery Exampleton', 'avery@gmail.com', '', '', '', 'other')
+        key = fdb.add_broker(self.state, 'Example Broker', 'privacy@broker.example.com', needs_review=True)
+        request = fdb.prepare(self.state, 1)[0]
+        with mock.patch.object(fdb, 'smtp_send') as sender:
+            with self.assertRaises(fdb.Oops):
+                fdb.send_all(self.state, 20)
+            sender.assert_not_called()
+        self.assertEqual(request['state'], 'draft')
+        self.assertEqual(fdb.add_broker(self.state, 'Example Broker', 'privacy@broker.example.com'), key)
+        seen, server, no_wait = self.mail_server()
+        with server, no_wait:
+            self.assertEqual(len(fdb.send_all(self.state, 20, 'app-password-for-test')), 1)
+        self.assertEqual(len(seen['messages']), 1)
+
+    def test_security_smtp_limit_leaves_unsent_letters_queued(self):
+        self.person()
+        fdb.prepare(self.state, 2)
+        for problem in (fdb.smtplib.SMTPRecipientsRefused({'privacy@broker.example.com': (521, b'sending limit exceeded')}),
+                        fdb.smtplib.SMTPDataError(451, b'try again later')):
+            with mock.patch.object(fdb, 'smtp_send', side_effect=problem):
+                with self.assertRaises(fdb.Oops) as caught:
+                    fdb.send_all(self.state, 20)
+            self.assertIn('remains queued', str(caught.exception))
+            self.assertEqual(len(fdb.unsent(self.state)), 2)
+            self.assertTrue(all(req['state'] == 'draft' for req in self.state['requests'].values()))
+
+    def test_security_shared_mail_and_moved_address(self):
+        request = self.sent_request()
+        broker = self.state['brokers'][request['broker']]
+        broker['email'] = 'someone@gmail.com'
+        result = fdb.read_reply(self.state, request['ref'],
+                                'This mailbox is not monitored. Please send your request to avery@gmail.com instead.')
+        self.assertEqual(result['kind'], 'moved')
+        self.assertEqual(broker['email'], 'someone@gmail.com')
+        self.assertEqual(request['state'], 'sent')
+        self.assertFalse(fdb.trusted_sender('avery@gmail.com', broker['email']))
+        self.assertTrue(fdb.trusted_sender('someone@gmail.com', broker['email']))
+        self.assertTrue(fdb.trusted_sender('noreply@broker.example.com', 'privacy@broker.example.com'))
+        self.assertFalse(fdb.trusted_sender('privacy@broker.example.com.example.net', 'privacy@broker.example.com'))
+        self.assertFalse(fdb.trusted_sender('', ''))
+
+    def test_security_learned_rules_cannot_override_demands(self):
+        taught = [['done', 'in the purge queue']]
+        self.assertEqual(fdb.classify('Your file is in the purge queue.', taught), 'done')
+        self.assertEqual(fdb.classify('Your file is in the purge queue. Please send a copy of your passport.', taught), 'wants_id')
+        self.assertEqual(fdb.classify('We have received your request.', [['done', 'your request']]), 'received')
+        with self.assertRaises(fdb.Oops):
+            fdb.teach(self.state, 'done', 'your request')
+        for kind, phrase in fdb.LEARNED:
+            fdb.teach(self.state, kind, phrase)
+
+    def test_security_send_limits_and_https_forms(self):
+        self.person()
+        fdb.prepare(self.state, 2)
+        with mock.patch.object(fdb, 'smtp_send') as sender:
+            with self.assertRaises(fdb.Oops):
+                fdb.send_all(self.state, -1)
+            sender.assert_not_called()
+        for value in (-1, 0, 501, True, 1.5, 'bad'):
+            with self.assertRaises(fdb.Oops):
+                fdb.how_many({'limit': value}, 20)
+        self.assertEqual(fdb.how_many({}, 20), 20)
+        self.assertEqual(fdb.how_many({'limit': '500'}, 20), 500)
+        self.assertEqual(fdb.form_url({'rights_url': 'http://broker.example.com/privacy'}), 'https://broker.example.com/privacy')
+
+    def test_security_sender_authentication_failures(self):
+        from email.message import EmailMessage
+        msg = EmailMessage()
+        msg['Authentication-Results'] = 'mx.example.com; dmarc=fail; spf=fail'
+        msg['Authentication-Results'] = 'mx.example.com; dmarc=pass'
+        self.assertTrue(fdb.fails_sender_checks(msg))
+        msg = EmailMessage()
+        msg['Authentication-Results'] = 'mx.example.com; spf=fail; dkim=pass'
+        self.assertFalse(fdb.fails_sender_checks(msg))
+
+    def test_security_state_file_is_private_at_replacement(self):
+        old_replace = os.replace
+        def inspect(src, dest):
+            self.assertEqual(Path(src).stat().st_mode & 0o777, 0o600)
+            old_replace(src, dest)
+        with mock.patch.object(fdb.os, 'replace', side_effect=inspect):
+            fdb.save(self.state)
+        self.assertEqual(fdb.load(), self.state)
 
     def test_a_reply_it_cannot_read_is_taught_once_and_read_from_then_on(self):
         request = self.sent_request('california')
