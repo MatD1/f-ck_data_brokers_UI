@@ -1,23 +1,23 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Interface locale pour f*ck_data_brokers. Tout reste sur cet ordinateur.">
-  <title>f*ck_data_brokers — interface locale</title>
+  <meta name="description" content="Local interface for f*ck_data_brokers. Everything stays on this computer.">
+  <title>f*ck_data_brokers — local interface</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">Aller au contenu</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
   <div id="boot" class="boot-screen">
     <div class="boot-card">
       <p class="eyebrow">f*ck_data_brokers</p>
-      <h1>Interface locale</h1>
-      <p id="boot-message">Chargement…</p>
-      <p class="muted">Tout reste sur cet ordinateur. L’interface n’envoie aucune donnée à un serveur tiers.</p>
+      <h1>Local interface</h1>
+      <p id="boot-message">Loading…</p>
+      <p class="muted">Everything stays on this computer. The interface sends nothing to a third-party server.</p>
     </div>
   </div>
 
@@ -27,32 +27,32 @@
         <span class="brand-mark" aria-hidden="true">f*</span>
         <div>
           <strong>f*ck_data_brokers</strong>
-          <small>interface locale</small>
+          <small>local interface</small>
         </div>
       </div>
-      <nav class="nav" id="nav" aria-label="Navigation principale">
-        <a href="#/dashboard" data-route="dashboard"><span class="nav-dot"></span>Tableau de bord</a>
-        <a href="#/profile" data-route="profile"><span class="nav-dot"></span>Profil &amp; juridiction</a>
-        <a href="#/brokers" data-route="brokers"><span class="nav-dot"></span>Courtiers</a>
-        <a href="#/requests" data-route="requests"><span class="nav-dot"></span>Demandes</a>
-        <a href="#/send" data-route="send"><span class="nav-dot"></span>Envoi</a>
-        <a href="#/forms" data-route="forms"><span class="nav-dot"></span>Formulaires</a>
-        <a href="#/replies" data-route="replies"><span class="nav-dot"></span>Réponses &amp; escalade</a>
-        <a href="#/settings" data-route="settings"><span class="nav-dot"></span>Paramètres</a>
+      <nav class="nav" id="nav" aria-label="Main navigation">
+        <a href="#/dashboard" data-route="dashboard"><span class="nav-dot"></span>Dashboard</a>
+        <a href="#/profile" data-route="profile"><span class="nav-dot"></span>Profile &amp; jurisdiction</a>
+        <a href="#/brokers" data-route="brokers"><span class="nav-dot"></span>Brokers</a>
+        <a href="#/requests" data-route="requests"><span class="nav-dot"></span>Requests</a>
+        <a href="#/send" data-route="send"><span class="nav-dot"></span>Sending</a>
+        <a href="#/forms" data-route="forms"><span class="nav-dot"></span>Forms</a>
+        <a href="#/replies" data-route="replies"><span class="nav-dot"></span>Replies &amp; escalation</a>
+        <a href="#/settings" data-route="settings"><span class="nav-dot"></span>Settings</a>
       </nav>
       <div class="sidebar-foot">
         <span id="mode-badge" class="badge tone-neutral">Local</span>
         <div class="sidebar-tools">
-          <button id="language-toggle" class="btn ghost small" type="button" aria-label="Passer en anglais">EN</button>
-          <button id="theme-toggle" class="btn ghost small" type="button">Thème</button>
+          <button id="language-toggle" class="btn ghost small" type="button" aria-label="Switch to French">FR</button>
+          <button id="theme-toggle" class="btn ghost small" type="button">Theme</button>
         </div>
       </div>
     </aside>
 
     <div class="shell">
       <header class="topbar">
-        <button id="menu-button" class="icon-button" type="button" aria-label="Ouvrir le menu">Menu</button>
-        <div class="topbar-title" id="topbar-title">Tableau de bord</div>
+        <button id="menu-button" class="icon-button" type="button" aria-label="Open menu">Menu</button>
+        <div class="topbar-title" id="topbar-title">Dashboard</div>
         <div class="topbar-user" id="topbar-user"></div>
       </header>
       <main id="main" class="main" tabindex="-1"></main>
@@ -61,7 +61,7 @@
 
   <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
   <noscript>
-    <div class="card">Cette interface a besoin de JavaScript local. Aucun script distant n’est utilisé.</div>
+    <div class="card">This interface needs local JavaScript. No remote script is used.</div>
   </noscript>
   <script type="module" src="/static/js/app.js"></script>
 </body>

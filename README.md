@@ -305,7 +305,11 @@ pip install -r requirements.txt
 python -m fdb_web --host 127.0.0.1 --port 8080
 ```
 
-The command prints a local URL containing an access token. Open it once: the browser keeps the token and plain `http://127.0.0.1:8080/` works afterwards. The token itself is stable too: it is generated once and stored in `$FDB_HOME/ui_token` (mode `0600`), so restarts and container recreations keep the same URL. Override it with `FDB_UI_TOKEN`, or print the current URL with `python -m fdb_web --print-token`. The Flask app can listen on `0.0.0.0:8080`; Compose still publishes that port on host loopback by default.
+In a second terminal, run `python -m fdb_web --print-token` as the service account with the same environment and any custom `--home`, `--token-file`, `--port` or `--public-url` options. Startup logs omit the token. Open the private URL, or paste just the token after `#t=` into the access screen. Keep the URL private. The browser remembers the token, so you can then use `http://127.0.0.1:8080/`.
+
+By default, Flask stores the token in `$FDB_HOME/ui_token` (mode `0600`) and reuses it after restarts. `FDB_UI_TOKEN` overrides that file. If startup reports a temporary token, fix the file permissions or configure the environment override and restart. A separate process cannot retrieve a temporary token.
+
+The legacy `python fdb_ui.py` launcher generates its own token per process. It opens the private URL in a browser by default. For manual access, including with `--no-browser`, read the private file named at startup. The launcher removes it on shutdown.
 
 Useful options:
 
@@ -324,7 +328,7 @@ For LAN access, set `FDB_UI_ALLOWED_HOSTS` to the host's IPv4 address (and use t
 
 SMTP and IMAP servers can be set in the Settings screen instead of environment variables: they are stored in `$FDB_HOME/mail.json` (mode `0600`) and used by the CLI and the MCP server too. The app password is never stored; it is asked at send time, or read from `FDB_SMTP_PASS`.
 
-The interface has screens for the dashboard, profile and jurisdiction, broker search and import, batch letter generation, the send queue, web forms, reply analysis, mailbox reading, escalation, and settings. You can edit the first letter, a queued answer, a reminder or a final notice before sending it. The interface defaults to English and can be switched to French with the EN/FR button in the sidebar; the choice is stored in this browser. The generated legal letters remain in English, exactly as the CLI writes them. Local backups of `state.json` can be created from the settings screen and are stored in `outbox/backups`.
+The interface has screens for the dashboard, profile and jurisdiction, broker search and import, batch letter generation, the send queue, web forms, reply analysis, mailbox reading, escalation, and settings. You can edit the first letter, a queued answer, a reminder or a final notice before sending it. The interface defaults to English and can be switched to French with the EN/FR button on the access screen or in the sidebar; the choice is stored in this browser. The generated legal letters remain in English, exactly as the CLI writes them. Local backups of `state.json` can be created from the settings screen and are stored in `outbox/backups`.
 
 **What stays local:** the UI only reads and writes `state.json` and `outbox` on this computer. It has no analytics, no external fonts or scripts, and no upload endpoint. The only outbound actions are the ones you trigger:
 
@@ -373,10 +377,10 @@ The inherited Docker files are retained for local builds. This fork uses native 
 ```bash
 docker compose pull
 docker compose up -d
-docker compose logs -f fdb-ui
+docker compose exec fdb-ui python -m fdb_web --print-token
 ```
 
-The log contains the local URL with its access token. The published port is restricted to `127.0.0.1:8080` by default. The persistent data lives in the `fdb-data` volume mounted at `/app/data`:
+Open the private URL returned by the last command. The published port is restricted to `127.0.0.1:8080` by default. The persistent data lives in the `fdb-data` volume mounted at `/app/data`:
 
 - `state.json`
 - `outbox/`
@@ -392,7 +396,7 @@ FDB_UI_AUTO_INTERVAL=604800   # seconds; 0 disables
 FDB_UI_AUTO_LIMIT=20
 FDB_UI_AUTO_INITIAL_DELAY=60
 TZ=UTC
-FDB_SMTP_PASS=<mot-de-passe-application>   # optional, read from the environment
+FDB_SMTP_PASS=<app-password>   # optional, read from the environment
 ```
 
 Run the CLI inside the same container and data volume with:

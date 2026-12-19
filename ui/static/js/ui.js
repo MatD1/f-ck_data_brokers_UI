@@ -1,4 +1,5 @@
-import { applyLanguage, getLanguage, translate } from './i18n.js';
+import { applyLanguage, getLanguage, translate, plural } from './i18n.js';
+export { plural };
 
 const TONE_CLASSES = {
   neutral: 'tone-neutral',
@@ -117,7 +118,7 @@ export function emptyState(title, text, action = null) {
 }
 
 export function spinner(label = 'Chargement…') {
-  return el('div', { class: 'loading', role: 'status' }, el('span', { class: 'spinner' }), label);
+  return el('div', { class: 'loading', role: 'status' }, el('span', { class: 'spinner' }), translate(label));
 }
 
 export function toast(message, type = 'info', timeout = 5200) {
@@ -259,11 +260,10 @@ export function formatDate(date) {
 
 export function dueText(date, days) {
   if (!date) return '—';
-  const english = getLanguage() === 'en';
   if (days === null || days === undefined) return formatDate(date);
-  if (days < 0) return formatDate(date) + (english ? ' · ' + Math.abs(days) + ' days late' : ' · retard de ' + Math.abs(days) + ' j');
-  if (days === 0) return formatDate(date) + (english ? ' · today' : " · aujourd'hui");
-  return formatDate(date) + (english ? ' · in ' + days + ' days' : ' · dans ' + days + ' j');
+  if (days < 0) return formatDate(date) + ' · ' + plural(Math.abs(days), 'jour') + translate(' de retard');
+  if (days === 0) return formatDate(date) + ' · ' + translate("aujourd'hui");
+  return formatDate(date) + ' · ' + translate('dans ') + plural(days, 'jour');
 }
 
 export function externalLink(url, label) {
@@ -279,34 +279,6 @@ export function debounce(fn, wait = 280) {
   };
 }
 
-const EN_NOUNS = {
-  courtier: ['broker', 'brokers'], plateforme: ['platform', 'platforms'],
-  lettre: ['letter', 'letters'], formulaire: ['form', 'forms'],
-  demande: ['request', 'requests'], relance: ['reminder', 'reminders'],
-  élément: ['item', 'items'], message: ['message', 'messages'],
-  plainte: ['complaint', 'complaints'], sauvegarde: ['backup', 'backups'],
-  suivi: ['follow-up', 'follow-ups'], règle: ['rule', 'rules'],
-  brouillon: ['draft', 'drafts'], réponse: ['reply', 'replies'],
-  résultat: ['result', 'results'], jour: ['day', 'days'],
-  'brouillon e-mail': ['email draft', 'email drafts'],
-  'courtier éligible': ['eligible broker', 'eligible brokers'],
-  'demande en retard': ['overdue request', 'overdue requests'],
-  'demande sans e-mail': ['request without email', 'requests without email'],
-  'lettre initiale': ['initial letter', 'initial letters'],
-  'nouveau courtier': ['new broker', 'new brokers'],
-  'réponse/relance': ['reply/reminder', 'replies/reminders'],
-  'élément au total': ['total item', 'total items'],
-};
-
-export function plural(count, singular, pluralForm = null) {
-  if (getLanguage() === 'en') {
-    const nouns = EN_NOUNS[singular];
-    if (nouns) return count + ' ' + (count === 1 ? nouns[0] : nouns[1]);
-    return count + ' ' + singular + (count === 1 ? '' : 's');
-  }
-  return count + ' ' + (count === 1 ? singular : (pluralForm || singular + 's'));
-}
-
 export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const anchor = el('a', { href: url, download: filename });
@@ -317,6 +289,6 @@ export function downloadBlob(blob, filename) {
 }
 
 export function errorText(error) {
-  if (!error) return 'Erreur inconnue';
+  if (!error) return translate('Erreur inconnue');
   return translate(error.message || String(error));
 }

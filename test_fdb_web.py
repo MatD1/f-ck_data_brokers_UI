@@ -14,6 +14,7 @@ import io
 import stat
 import threading
 from pathlib import Path
+from unittest import mock
 
 import fuck_data_brokers as fdb
 from fdb_web.app import create_app
@@ -66,6 +67,28 @@ class FlaskCase(unittest.TestCase):
         self.assertIn(b'"scheduler"', data)
         self.assertEqual(self.request('GET', '/static/js/i18n.js', token=False)[0], 200)
 
+    def test_english_boot_and_api_errors(self):
+        _, page = self.request('GET', '/', token=False)
+        self.assertIn(b'<html lang="en">', page)
+        self.assertIn('Loading…'.encode(), page)
+        self.assertIn(b'aria-label="Main navigation"', page)
+        cases = [
+            ('GET', '/api/meta', None, False, 401, 'unauthorized', 'Invalid access token.'),
+            ('POST', '/api/send/smtp', {}, True, 400, 'send_not_confirmed', 'Confirm sending the letters.'),
+            ('POST', '/api/replies/classify', {}, True, 400, 'reply_empty', 'Paste the broker reply first.'),
+            ('PUT', '/api/settings/mail', {'smtp_port': 'bad'}, True, 400, 'mail_invalid',
+             'The port must be a number between 1 and 65535.'),
+            ('GET', '/api/requests/req-example', None, True, 404, 'request_not_found',
+             'No request with reference req-example.'),
+        ]
+        for method, path, body, token, status, code, message in cases:
+            with self.subTest(path=path):
+                actual, data = self.request(method, path, body, token)
+                error = json.loads(data)['error']
+                self.assertEqual((actual, error['code'], error['message']), (status, code, message))
+                if code == 'mail_invalid':
+                    self.assertEqual(error['field'], 'smtp_port')
+
     def test_non_ascii_token_is_rejected_without_a_crash(self):
         config = WebConfig(host='127.0.0.1', port=8080, public_url='http://127.0.0.1:8080/',
                            token='cl\u00e9', allow_scheduler=False)
@@ -80,7 +103,6 @@ class FlaskCase(unittest.TestCase):
         self.assertEqual(self.request('POST', '/api/inbox', {'confirm': 'false'})[0], 400)
 
     def test_internal_errors_do_not_disclose_exception_details(self):
-        from unittest import mock
         service = self.app.extensions['fdb_service']
         marker = 'private exception marker'
         with mock.patch.object(service, 'dashboard', side_effect=RuntimeError(marker)):
@@ -193,6 +215,16 @@ class FlaskCase(unittest.TestCase):
 
 
 class SchedulerCase(unittest.TestCase):
+    def test_scheduler_log_omits_exception_contents(self):
+        service = mock.Mock()
+        service.routine.side_effect = RuntimeError('synthetic private detail')
+        logger = logging.getLogger('test_scheduler_failure')
+        scheduler = RoutineScheduler(service, 60, 7, 0, logger)
+        with self.assertLogs(logger, level='WARNING') as captured:
+            scheduler._run()
+        self.assertIn('Scheduled routine failed: RuntimeError', captured.output[0])
+        self.assertNotIn('synthetic private detail', captured.output[0])
+
     def test_internal_scheduler_runs_the_routine_without_sending(self):
         class FakeService:
             def __init__(self):
@@ -275,6 +307,25 @@ class TokenPersistenceCase(unittest.TestCase):
         self.assertNotEqual(config.token, 'not a token!')
         self.assertEqual(config.token_source, 'file')
         self.assertEqual(path.read_text(encoding='utf-8').strip(), config.token)
+
+    def test_startup_output_keeps_the_access_url_private(self):
+        from fdb_web.__main__ import main
+
+        output = io.StringIO()
+        os.environ['FDB_UI_TOKEN'] = 'synthetic-web-token'
+        public = 'http://example:synthetic-marker@example.com:8080/private-path?example=123#t=synthetic-web-token'
+        with mock.patch('fdb_web.__main__.serve'), contextlib.redirect_stdout(output):
+            self.assertEqual(main(['--offline', '--read-only', '--no-scheduler', '--public-url', public]), 0)
+        text = output.getvalue()
+        self.assertIn('python -m fdb_web --print-token', text)
+        self.assertIn('offline', text)
+        self.assertIn('read-only', text)
+        self.assertIn('http://example.com:8080/', text)
+        self.assertNotIn('synthetic-marker', text)
+        self.assertNotIn('private-path', text)
+        self.assertNotIn('example=123', text)
+        self.assertNotIn('#t=', text)
+        self.assertNotIn(os.environ['FDB_UI_TOKEN'], text)
 
     def test_print_token_is_stable_across_calls(self):
         from fdb_web.__main__ import main

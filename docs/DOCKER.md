@@ -7,10 +7,9 @@ L’image conteneurise l’interface Flask/Waitress et le CLI. Elle est basée s
 ```bash
 docker compose pull
 docker compose up -d
-docker compose logs -f fdb-ui
 ```
 
-Le journal affiche l’URL locale avec le jeton d’accès. Le port publié est limité à `127.0.0.1:8080` par défaut.
+Le journal de démarrage ne contient pas le jeton d’accès. Le port publié est limité à `127.0.0.1:8080` par défaut.
 
 Les serveurs SMTP et IMAP se règlent dans l’écran **Paramètres** de l’interface. Ils sont écrits dans `/app/data/mail.json` et lus par l’UI comme par le serveur MCP. Le mot de passe d’application n’y est jamais stocké : il est saisi à chaque envoi, ou fourni par `FDB_SMTP_PASS`.
 
@@ -133,7 +132,7 @@ docker compose up -d
 
 Remplacez l’adresse par l’IPv4 réelle de l’hôte. Le trafic reste en HTTP non chiffré ; toute personne qui obtient l’URL et le jeton peut lire et modifier les données. Préférez un réseau de confiance ou un tunnel SSH. Le conteneur écoute sur `0.0.0.0` dans son réseau isolé, mais le port publié reste la seule porte d’entrée.
 
-Le jeton est affiché dans `docker compose logs` au démarrage. Il reste identique ensuite. Ne publiez pas ces logs sur un service tiers, et gardez `ui_token` hors des sauvegardes partagées : il donne un accès complet à l’interface.
+Ne partagez jamais l’URL privée obtenue avec `--print-token`. Gardez `ui_token` hors des sauvegardes partagées : il donne un accès complet à l’interface.
 
 ## Sécurité du conteneur
 

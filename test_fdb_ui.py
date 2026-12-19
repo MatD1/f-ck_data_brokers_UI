@@ -5,7 +5,9 @@ Run with:  python -m unittest -v test_fdb_ui
 Everything uses temporary folders, made-up brokers and mocked mail servers.
 Nothing is sent and nothing is downloaded.
 """
+import contextlib
 import http.client
+import io
 import json
 import logging
 import os
@@ -390,7 +392,9 @@ class HttpCase(unittest.TestCase):
 
     def test_token_host_origin_and_path_traversal(self):
         self.assertEqual(self.request('GET', '/', token=False)[0], 200)
-        self.assertEqual(self.request('GET', '/api/meta', token=False)[0], 401)
+        status, problem = self.request('GET', '/api/meta', token=False)
+        self.assertEqual(status, 401)
+        self.assertEqual(json.loads(problem)['error']['message'], 'Invalid access token.')
         self.assertEqual(self.request('GET', '/api/meta')[0], 200)
         self.assertEqual(self.request('GET', '/api/meta', headers={'Host': 'evil.example'})[0], 421)
         self.assertEqual(self.request('POST', '/api/replies/classify', {'text': 'x'}, headers={'Origin': 'http://evil.example'})[0], 403)
@@ -512,7 +516,38 @@ class SmtpCase(unittest.TestCase):
         self.assertEqual(fdb.load()['requests'][next(iter(fdb.load()['requests']))]['state'], 'sent')
 
 
+class StartupCase(unittest.TestCase):
+    def test_legacy_private_url_is_available_only_during_run(self):
+        output = io.StringIO()
+        server = mock.Mock(server_address=('127.0.0.1', 8765), token='synthetic-token')
+        paths = []
+
+        def check_access():
+            line = next(line for line in output.getvalue().splitlines() if 'private URL in ' in line)
+            path = Path(line.split('private URL in ')[1].split(' until shutdown')[0])
+            paths.append(path)
+            self.assertEqual(path.read_text().strip(), 'http://127.0.0.1:8765/#t=synthetic-token')
+            self.assertEqual(path.stat().st_mode & 0o077, 0)
+
+        server.serve_forever.side_effect = check_access
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {'FDB_HOME': home}), \
+                mock.patch.object(fdb_ui, 'make_server', return_value=server), \
+                mock.patch.object(fdb_ui.signal, 'signal'), contextlib.redirect_stdout(output):
+            self.assertEqual(fdb_ui.main(['--no-browser', '--offline', '--auto-interval', '0']), 0)
+        self.assertFalse(paths[0].exists())
+        self.assertNotIn(server.token, output.getvalue())
+        self.assertIn('offline', output.getvalue())
+
+
 class StaticCase(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed')
+    def test_authentication_and_dynamic_translations(self):
+        result = subprocess.run(
+            ['node', 'test_localisation.mjs'], cwd=Path(__file__).resolve().parent,
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     @unittest.skipUnless(shutil.which('node'), 'node is not installed; optional frontend translation check skipped')
     def test_modal_translations_and_french_preference(self):
         script = (

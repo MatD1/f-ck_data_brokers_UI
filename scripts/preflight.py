@@ -68,17 +68,17 @@ def file_text(name):
 def check_files(results):
     missing = [name for name in REQUIRED_FILES if not (ROOT / name).is_file()]
     if missing:
-        results.fail('Fichiers requis', 'manquants : ' + ', '.join(missing))
+        results.fail('Required files', 'missing: ' + ', '.join(missing))
     else:
-        results.ok('Fichiers requis', str(len(REQUIRED_FILES)) + ' fichiers présents')
+        results.ok('Required files', str(len(REQUIRED_FILES)) + ' files present')
 
 
 def check_python(results):
     version = sys.version_info
     if version < (3, 9):
-        results.fail('Python', 'Python %s.%s trop ancien ; utilisez Python 3.12.' % version[:2])
+        results.fail('Python', 'Python %s.%s is too old. Use Python 3.12.' % version[:2])
     elif version[:2] != (3, 12):
-        results.warn('Python', 'Python %s.%s détecté ; l’image cible 3.12.' % version[:2])
+        results.warn('Python', 'Python %s.%s detected. The image targets 3.12.' % version[:2])
     else:
         results.ok('Python', '3.12')
 
@@ -93,16 +93,16 @@ def check_requirements(results):
                 from importlib.metadata import version
                 current = version(label)
             except Exception:
-                current = getattr(imported, '__version__', 'présent')
-            results.ok('Dépendance ' + label, current)
+                current = getattr(imported, '__version__', 'installed')
+            results.ok('Dependency ' + label, current)
         except Exception as problem:
             missing.append(label + ' (' + str(problem) + ')')
     if missing:
-        results.fail('Dépendances Python', 'installez requirements.txt : ' + ', '.join(missing))
+        results.fail('Python dependencies', 'install requirements.txt: ' + ', '.join(missing))
     text = file_text('requirements.txt')
     absent = [name for name in ('Flask', 'waitress', 'APScheduler') if name not in text]
     if absent:
-        results.fail('requirements.txt', 'entrées absentes : ' + ', '.join(absent))
+        results.fail('requirements.txt', 'missing entries: ' + ', '.join(absent))
 
 
 def check_core(results):
@@ -110,32 +110,32 @@ def check_core(results):
         import fuck_data_brokers as fdb
         import fdb_ui_service as service
     except Exception as problem:
-        results.fail('Import du cœur', str(problem))
+        results.fail('Core import', str(problem))
         return
-    results.ok('Import du cœur', 'fuck_data_brokers ' + fdb.VERSION)
+    results.ok('Core import', 'fuck_data_brokers ' + fdb.VERSION)
     if 'switzerland' not in fdb.PLACES or fdb.PLACES['switzerland'][1] != 'nldp':
-        results.fail('nLPD', 'la juridiction suisse/nldp est absente de PLACES')
+        results.fail('nLPD', 'Swiss jurisdiction (nldp) missing from PLACES')
     elif 'nldp' not in fdb.LAW_TEXT or 'nldp' not in fdb.DEADLINE_DAYS or 'nldp' not in fdb.REGULATOR:
-        results.fail('nLPD', 'constantes LAW_TEXT/DEADLINE_DAYS/REGULATOR incomplètes')
+        results.fail('nLPD', 'incomplete LAW_TEXT/DEADLINE_DAYS/REGULATOR constants')
     else:
-        results.ok('nLPD', 'juridiction suisse et texte présents')
+        results.ok('nLPD', 'Swiss jurisdiction and text present')
     if not hasattr(fdb, 'state_lock'):
-        results.fail('Verrou d’état', 'state_lock absent : l’UI et le MCP peuvent s’écraser')
+        results.fail('State lock', 'missing state_lock, UI and MCP writes may conflict')
     else:
-        results.ok('Verrou d’état', 'flock partagé entre UI et MCP')
+        results.ok('State lock', 'UI and MCP share a file lock')
     if not hasattr(fdb, 'mail_settings'):
-        results.fail('Réglages mail', 'mail_settings absent : SMTP/IMAP non réglables depuis l’UI')
+        results.fail('Mail settings', 'missing mail_settings, cannot configure SMTP/IMAP from the UI')
     else:
-        results.ok('Réglages mail', 'SMTP/IMAP lus depuis mail.json')
+        results.ok('Mail settings', 'SMTP/IMAP settings read from mail.json')
     if not hasattr(service, 'UiService'):
-        results.fail('Service UI', 'UiService introuvable')
+        results.fail('UI service', 'UiService not found')
 
 
 def check_licence(results):
     path = ROOT / 'LICENSE'
     text = path.read_text(encoding='utf-8', errors='replace')
     if 'MIT License' not in text or len(text) < 500:
-        results.fail('LICENSE', 'licence MIT absente ou tronquée')
+        results.fail('LICENSE', 'MIT license missing or truncated')
     else:
         import hashlib
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -146,50 +146,50 @@ def check_json(results):
     try:
         brokers = json.loads(file_text('brokers.json'))
         if not isinstance(brokers.get('brokers'), dict) or not brokers.get('brokers'):
-            results.fail('brokers.json', 'structure brokers invalide')
+            results.fail('brokers.json', 'invalid brokers structure')
         else:
-            results.ok('brokers.json', '%s entrées, %s sources' % (len(brokers['brokers']), len(brokers.get('sources', {}))))
+            results.ok('brokers.json', '%s entries, %s sources' % (len(brokers['brokers']), len(brokers.get('sources', {}))))
         more = json.loads(file_text('more_brokers.json'))
         if not isinstance(more.get('brokers'), list):
-            results.fail('more_brokers.json', 'liste brokers absente')
+            results.fail('more_brokers.json', 'missing brokers list')
         else:
-            results.ok('more_brokers.json', '%s entrées' % len(more['brokers']))
+            results.ok('more_brokers.json', '%s entries' % len(more['brokers']))
         platforms = json.loads(file_text('platforms.json'))
         if not isinstance(platforms.get('platforms'), list):
-            results.fail('platforms.json', 'liste platforms absente')
+            results.fail('platforms.json', 'missing platforms list')
         else:
-            results.ok('platforms.json', '%s entrées' % len(platforms['platforms']))
+            results.ok('platforms.json', '%s entries' % len(platforms['platforms']))
         learned = json.loads(file_text('learned.json'))
         if not isinstance(learned, list):
-            results.fail('learned.json', 'la racine doit être une liste')
+            results.fail('learned.json', 'expected a list at the root')
         else:
-            results.ok('learned.json', '%s règles' % len(learned))
+            results.ok('learned.json', '%s rules' % len(learned))
     except Exception as problem:
-        results.fail('Fichiers JSON', str(problem))
+        results.fail('JSON files', str(problem))
 
 
 def check_state(results, home):
     state_file = Path(home) / 'state.json'
     if not state_file.exists():
-        results.warn('state.json', 'absent : onboarding au premier lancement (%s)' % state_file)
+        results.warn('state.json', 'missing, setup will run on first launch (%s)' % state_file)
         return
     try:
         state = json.loads(state_file.read_text(encoding='utf-8'))
         for key in ('brokers', 'requests'):
             if not isinstance(state.get(key), dict):
-                results.fail('state.json', 'clé %s invalide' % key)
+                results.fail('state.json', 'invalid key %s' % key)
                 return
         profile = state.get('profile')
         if profile is not None:
             allowed = {'name', 'email', 'email2', 'city', 'region', 'country', 'place'}
             extra = set(profile) - allowed
             if extra:
-                results.fail('state.json', 'champs de profil inattendus : ' + ', '.join(sorted(extra)))
+                results.fail('state.json', 'unexpected profile fields: ' + ', '.join(sorted(extra)))
                 return
             if profile.get('place') not in ('california', 'us_other', 'quebec', 'canada_other', 'eu', 'uk', 'brazil', 'switzerland', 'australia', 'other'):
-                results.fail('state.json', 'juridiction inconnue : ' + str(profile.get('place')))
+                results.fail('state.json', 'unknown jurisdiction: ' + str(profile.get('place')))
                 return
-        results.ok('state.json', '%s courtiers, %s demandes' % (len(state.get('brokers', {})), len(state.get('requests', {}))))
+        results.ok('state.json', '%s brokers, %s requests' % (len(state.get('brokers', {})), len(state.get('requests', {}))))
     except Exception as problem:
         results.fail('state.json', str(problem))
 
@@ -199,11 +199,11 @@ def check_data_dir(results, home):
     try:
         path.mkdir(parents=True, exist_ok=True)
         if not os.access(path, os.W_OK):
-            results.fail('Dossier de données', 'non inscriptible : %s' % path)
+            results.fail('Data directory', 'not writable: %s' % path)
         else:
-            results.ok('Dossier de données', str(path))
+            results.ok('Data directory', str(path))
     except Exception as problem:
-        results.fail('Dossier de données', str(problem))
+        results.fail('Data directory', str(problem))
 
 
 def check_port(results, port):
@@ -211,26 +211,26 @@ def check_port(results, port):
     try:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind(('127.0.0.1', port))
-        results.ok('Port local', '127.0.0.1:%s disponible' % port)
+        results.ok('Local port', '127.0.0.1:%s available' % port)
     except OSError as problem:
-        results.warn('Port local', '127.0.0.1:%s indisponible (%s) ; choisissez FDB_UI_PORT ou libérez le port.' % (port, problem))
+        results.warn('Local port', '127.0.0.1:%s unavailable (%s). Set FDB_UI_PORT or free the port.' % (port, problem))
     finally:
         sock.close()
 
 
 def check_docker(results, skip):
     if skip:
-        results.warn('Docker', 'vérifications Docker ignorées (--skip-docker)')
+        results.warn('Docker', 'Docker checks skipped (--skip-docker)')
         return
     docker = shutil_which('docker')
     if not docker:
-        results.warn('Docker', 'binaire docker absent ; contrôles Docker ignorés')
+        results.warn('Docker', 'Docker executable missing, checks skipped')
         return
     results.ok('Docker', docker)
     dockerfile = file_text('Dockerfile')
     for token in ('FROM python:3.12-slim', 'USER app', 'HEALTHCHECK', 'EXPOSE 8080'):
         if token not in dockerfile:
-            results.fail('Dockerfile', 'motif absent : ' + token)
+            results.fail('Dockerfile', 'missing pattern: ' + token)
     if not all(token in dockerfile for token in ('FROM python:3.12-slim', 'USER app', 'HEALTHCHECK', 'EXPOSE 8080')):
         return
     results.ok('Dockerfile', 'base 3.12, non-root, healthcheck 8080')
@@ -238,16 +238,16 @@ def check_docker(results, skip):
     expected = ('ghcr.io/lolo1580/f-ck_data_brokers_ui', '/app/data', 'FDB_SMTP_PASS', 'TZ', 'fdb-mcp')
     for token in expected:
         if token not in compose:
-            results.fail('docker-compose.yml', 'motif absent : ' + token)
+            results.fail('docker-compose.yml', 'missing pattern: ' + token)
     if all(token in compose for token in expected):
-        results.ok('docker-compose.yml', 'image GHCR, volume /app/data, SMTP/TZ, service MCP')
+        results.ok('docker-compose.yml', 'GHCR image, /app/data volume, SMTP/TZ, MCP service')
     try:
         result = subprocess.run(['docker', 'compose', '--profile', 'mcp', 'config', '--quiet'],
                                 cwd=ROOT, capture_output=True, text=True, timeout=30)
         if result.returncode:
             results.fail('docker compose config', (result.stderr or result.stdout).strip()[:240])
         else:
-            results.ok('docker compose config', 'valide, profil mcp inclus')
+            results.ok('docker compose config', 'valid, including the mcp profile')
     except Exception as problem:
         results.fail('docker compose config', str(problem))
 
@@ -266,9 +266,9 @@ def check_workflow(results):
     unsafe = [token for token in ('packages: write', 'id-token: write',
                                    'docker/build-push-action', 'pull_request_target:') if token in text]
     if missing or unsafe:
-        results.fail('Workflow CI', 'Missing controls: ' + ', '.join(missing) + '; unsafe controls: ' + ', '.join(unsafe))
+        results.fail('CI workflow', 'Missing controls: ' + ', '.join(missing) + '; unsafe controls: ' + ', '.join(unsafe))
     else:
-        results.ok('Workflow CI', 'read-only, regression tests, dependency audit, no publishing')
+        results.ok('CI workflow', 'read-only, regression tests, dependency audit, no publishing')
 
 
 def check_tests(results):
@@ -277,7 +277,7 @@ def check_tests(results):
                                 capture_output=True, text=True, timeout=300)
         if result.returncode:
             details = (result.stderr or result.stdout).strip().splitlines()
-            results.fail('Tests', (details[-1] if details else 'échec')[:240])
+            results.fail('Tests', (details[-1] if details else 'failure')[:240])
         else:
             tail = (result.stderr or result.stdout).strip().splitlines()
             results.ok('Tests', tail[-1] if tail else 'OK')
@@ -290,22 +290,22 @@ def check_live_url(results, url):
         with urllib.request.urlopen(url.rstrip('/') + '/api/health', timeout=5) as response:
             data = json.loads(response.read().decode('utf-8'))
         if data.get('ok'):
-            results.ok('Instance locale', url)
+            results.ok('Local instance', url)
         else:
-            results.warn('Instance locale', 'réponse sans ok=true')
+            results.warn('Local instance', 'response missing ok=true')
     except Exception as problem:
-        results.fail('Instance locale', str(problem))
+        results.fail('Local instance', str(problem))
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='Preflight local pour f*ck_data_brokers UI.')
+    parser = argparse.ArgumentParser(description='Local preflight checks for the f*ck_data_brokers UI.')
     parser.add_argument('--home', default=os.environ.get('FDB_HOME') or str(Path.home() / '.fuck_data_brokers'))
     parser.add_argument('--port', type=int, default=int(os.environ.get('FDB_UI_PORT') or 8080))
-    parser.add_argument('--tests', action='store_true', help='lancer python -m unittest')
-    parser.add_argument('--url', default='', help='vérifier /api/health sur une instance locale')
+    parser.add_argument('--tests', action='store_true', help='run python -m unittest')
+    parser.add_argument('--url', default='', help='check /api/health on a local instance')
     parser.add_argument('--skip-docker', action='store_true')
-    parser.add_argument('--strict', action='store_true', help='traiter les avertissements comme des échecs')
-    parser.add_argument('--json', action='store_true', help='sortie JSON')
+    parser.add_argument('--strict', action='store_true', help='treat warnings as failures')
+    parser.add_argument('--json', action='store_true', help='output JSON')
     args = parser.parse_args(argv)
 
     os.environ['FDB_HOME'] = args.home
@@ -336,8 +336,8 @@ def main(argv=None):
         for item in results.items:
             print('%-4s %-28s %s' % (item['status'], item['name'], item['detail']))
         print()
-        print('Preflight : %d PASS, %d WARN, %d FAIL' % (counts['PASS'], counts['WARN'], counts['FAIL']))
-        print('Résultat : ' + ('OK' if ok else 'À CORRIGER'))
+        print('Preflight: %d PASS, %d WARN, %d FAIL' % (counts['PASS'], counts['WARN'], counts['FAIL']))
+        print('Result: ' + ('OK' if ok else 'NEEDS ATTENTION'))
     return 0 if ok else 1
 
 

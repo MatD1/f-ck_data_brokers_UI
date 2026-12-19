@@ -124,12 +124,12 @@ class WebConfig:
     @property
     def token_detail(self):
         if self.token_source == 'file':
-            return 'fichier %s' % self.token_file
+            return 'file %s' % self.token_file
         if self.token_source == 'environment':
-            return 'variable FDB_UI_TOKEN'
+            return 'FDB_UI_TOKEN environment variable'
         if self.token_source == 'option':
-            return 'fourni par le lanceur'
-        return 'temporaire (écriture impossible dans %s)' % self.token_file
+            return 'provided by the launcher'
+        return 'temporary (cannot write to %s)' % self.token_file
 
     @property
     def scheduler_enabled(self):
