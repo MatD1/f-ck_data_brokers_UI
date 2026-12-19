@@ -48,7 +48,7 @@ class RoutineScheduler:
                 self.last_result['complaints_ready'], self.last_result['waiting_to_send'])
         except Exception as problem:  # keep the scheduler alive
             self.last_error = (str(problem) or type(problem).__name__)[:240]
-            self.logger.warning('Scheduled routine failed: %s', self.last_error)
+            self.logger.warning('Scheduled routine failed: %s', type(problem).__name__)
 
     def start(self):
         if not self.scheduler.running:

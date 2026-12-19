@@ -17,11 +17,12 @@ import stat
 import threading
 import time
 import unicodedata
+import urllib.parse
 from pathlib import Path
 
 import fuck_data_brokers as fdb
 
-UI_VERSION = '0.1.0'
+UI_VERSION = '0.1.1'
 
 PLACE_LABELS = {
     'california': 'Californie',
@@ -166,6 +167,34 @@ EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 URL_RE = re.compile(r'https?://[^\s<>"\']+', re.I)
 
 
+def startup_origin(public_url):
+    """Omit credentials, paths, queries and fragments from startup output."""
+    url = urllib.parse.urlsplit(public_url)
+    return urllib.parse.urlunsplit((url.scheme, url.netloc.rsplit('@', 1)[-1], '/', '', ''))
+
+
+def oops_message(message):
+    replacements = {
+        'Tell me who you are first': "Set up your profile first (name, email, jurisdiction).",
+        'Use your full legal name, first and last': 'Enter your full legal name, first and last.',
+        'That does not look like an email address': "That email address is not valid.",
+        'The other email has to be different from the first one': 'The second email address must differ from the first.',
+        'Where you live must be one of': 'Choose a jurisdiction from the list.',
+        'A broker needs a name and a privacy email address': "A broker needs a name and a privacy email address.",
+        'That reply is empty': 'The reply is empty. Paste what the broker wrote.',
+        'cannot tell which request': "I cannot identify the request. Give the req-… reference.",
+        'No request with reference': "No request matches that reference.",
+        'That letter has not been sent yet': "This letter has not been sent yet.",
+        'not waiting on a form': "This request is not waiting on a form.",
+        'No privacy law backs this request': "No law backs this request: there is no authority to complain to.",
+        'Your email provider refused that password': "Your provider refused the password. Use an app password, not your normal password.",
+    }
+    for prefix, replacement in replacements.items():
+        if prefix in message:
+            return replacement
+    return message
+
+
 class UiError(Exception):
     def __init__(self, message, code='bad_request', status=400, detail=None, field=None):
         super().__init__(message)
@@ -247,24 +276,24 @@ def _display_state(request):
 
 def _ensure_state(state):
     if not isinstance(state, dict):
-        raise UiError("Le fichier d'état n'est pas un objet JSON valide.", 'state_invalid', 500)
+        raise UiError("The state file is not a valid JSON object.", 'state_invalid', 500)
     state.setdefault('profile', None)
     state.setdefault('brokers', {})
     state.setdefault('requests', {})
     if state['profile'] is not None and not isinstance(state['profile'], dict):
-        raise UiError("Le profil dans state.json est invalide.", 'state_invalid', 500)
+        raise UiError("The profile in state.json is invalid.", 'state_invalid', 500)
     if not isinstance(state['brokers'], dict):
-        raise UiError("La liste des courtiers dans state.json est invalide.", 'state_invalid', 500)
+        raise UiError("The broker list in state.json is invalid.", 'state_invalid', 500)
     if not isinstance(state['requests'], dict):
-        raise UiError("Les demandes dans state.json sont invalides.", 'state_invalid', 500)
+        raise UiError("The requests in state.json are invalid.", 'state_invalid', 500)
     for key in ('mail', 'skip', 'learned', 'read'):
         if key in state and not isinstance(state[key], list):
-            raise UiError("La clé %s dans state.json est invalide." % key, 'state_invalid', 500)
+            raise UiError("Invalid key %s in state.json." % key, 'state_invalid', 500)
     return state
 
 
 class StateStore:
-    """Serialise les mutations et recharge toujours l'état depuis le disque."""
+    """Serialize mutations and always reload state from disk."""
 
     def __init__(self):
         self._lock = threading.RLock()
@@ -540,7 +569,7 @@ class UiService:
 
     def save_mail_settings(self, data):
         if self.read_only:
-            raise UiError("L'interface est en lecture seule.", 'read_only', 403)
+            raise UiError("The interface is read-only.", 'read_only', 403)
         file = self._mail_file()
         if data.get('reset'):
             clean = {}
@@ -555,14 +584,14 @@ class UiService:
                     clean.pop(key, None)
                     continue
                 if len(value) > 255 or not MAIL_HOST_RE.fullmatch(value):
-                    raise UiError("Serveur de messagerie invalide.", 'mail_invalid', 400, field=key)
+                    raise UiError("Invalid mail server.", 'mail_invalid', 400, field=key)
                 clean[key] = value
             if 'smtp_user' in data:
                 user = str(data.get('smtp_user') or '').strip()
                 if not user:
                     clean.pop('smtp_user', None)
                 elif len(user) > 255 or not MAIL_USER_RE.fullmatch(user):
-                    raise UiError("Utilisateur SMTP invalide.", 'mail_invalid', 400, field='smtp_user')
+                    raise UiError("Invalid SMTP user.", 'mail_invalid', 400, field='smtp_user')
                 else:
                     clean['smtp_user'] = user
             if 'smtp_port' in data:
@@ -573,9 +602,9 @@ class UiService:
                     try:
                         number = int(port)
                     except ValueError:
-                        raise UiError('Le port doit être un nombre entre 1 et 65535.', 'mail_invalid', 400, field='smtp_port')
+                        raise UiError('The port must be a number between 1 and 65535.', 'mail_invalid', 400, field='smtp_port')
                     if not 1 <= number <= 65535:
-                        raise UiError('Le port doit être un nombre entre 1 et 65535.', 'mail_invalid', 400, field='smtp_port')
+                        raise UiError('The port must be a number between 1 and 65535.', 'mail_invalid', 400, field='smtp_port')
                     clean['smtp_port'] = number
         temporary = file.with_name(file.name + '.tmp')
         try:
@@ -599,7 +628,7 @@ class UiService:
                 temporary.unlink()
             except OSError:
                 pass
-            raise UiError("Impossible d'écrire les réglages de messagerie : " + str(problem),
+            raise UiError("Could not save mail settings: " + str(problem),
                           'mail_write_failed', 500)
         return self.mail_view()
 
@@ -1097,7 +1126,7 @@ class UiService:
     def _eligible_items(self, state, limit, match, forms):
         profile = state.get('profile')
         if not profile:
-            raise UiError("Renseignez d'abord votre profil.", 'profile_required', 409, 'Tell me who you are first: run "setup".')
+            raise UiError("Set up your profile first.", 'profile_required', 409, 'Tell me who you are first: run "setup".')
         asked = self._asked_keys(state, forms=forms)
         skipped = set(state.get('skip', []))
         want = fold(match)
@@ -1137,12 +1166,12 @@ class UiService:
         everything = bool(data.get('everything'))
         if everything:
             if forms:
-                raise UiError("Le mode « tout supprimer » ne s'applique pas aux formulaires.", 'everything_forms', 400)
+                raise UiError("“Delete everything” does not apply to forms.", 'everything_forms', 400)
             if not match:
-                raise UiError("Le mode « tout supprimer » exige de nommer une plateforme.", 'everything_requires_name', 400)
+                raise UiError("“Delete everything” requires naming a platform.", 'everything_requires_name', 400)
             eligible = self._eligible_items(self.store.read(), limit, match, forms=False)
             if not eligible or any(item['kind'] != 'platform' for item in eligible):
-                raise UiError("Le mode « tout supprimer » ne s'applique qu'à une plateforme nommée explicitement.", 'everything_platform_only', 400)
+                raise UiError("“Delete everything” only applies to a platform named explicitly.", 'everything_platform_only', 400)
 
         def action(state):
             if forms:
@@ -1169,7 +1198,7 @@ class UiService:
     def import_brokers(self, data):
         mode = str(data.get('mode', 'bundled') or 'bundled')
         if mode == 'live' and self.offline:
-            raise UiError("Le mode hors ligne interdit le rafraîchissement réseau.", 'offline', 403)
+            raise UiError("Offline mode forbids network refresh.", 'offline', 403)
         if mode == 'live':
             counts = self.store.mutate(lambda state: fdb.load_brokers(state))
         else:
@@ -1182,7 +1211,7 @@ class UiService:
         try:
             shipped = json.loads(fdb.BUNDLED_LIST.read_text(encoding='utf-8'))
         except (OSError, ValueError) as problem:
-            raise UiError("La liste livrée est illisible : %s" % problem, 'bundled_list_missing', 500)
+            raise UiError("Cannot read the bundled list: %s" % problem, 'bundled_list_missing', 500)
         # Reuse the CLI's merge/deduplication rules without any network call:
         # every source is kept from the shipped file, and newly reported brokers
         # are merged from more_brokers.json / platforms.json.
@@ -1190,7 +1219,7 @@ class UiService:
             data, _problems = fdb.gather(shipped, fetcher=lambda url, known=None: (None, known), conditional=False)
             found = fdb.usable(data.get('brokers') or {})
         except (OSError, ValueError, fdb.Oops) as problem:
-            raise UiError("La liste livrée est illisible : %s" % problem, 'bundled_list_missing', 500)
+            raise UiError("Cannot read the bundled list: %s" % problem, 'bundled_list_missing', 500)
         counts = fdb.take(state, found)
         counts['from'] = "la liste livrée avec l'outil"
         return counts
@@ -1216,7 +1245,7 @@ class UiService:
         if not isinstance(keys, list):
             keys = []
         if not text and not keys:
-            raise UiError("Indiquez un nom ou des clés de courtiers.", 'skip_empty', 400)
+            raise UiError("Enter a name or broker keys.", 'skip_empty', 400)
 
         def action(state):
             if not undo:
@@ -1307,7 +1336,7 @@ class UiService:
         state = self.store.read()
         request = state.get('requests', {}).get(ref)
         if not request:
-            raise UiError("Aucune demande avec la référence %s." % ref, 'request_not_found', 404)
+            raise UiError("No request with reference %s." % ref, 'request_not_found', 404)
         return self._request_public(state, ref, request, detail=True)
 
     def _request_public(self, state, ref, request, detail=False):
@@ -1431,25 +1460,25 @@ class UiService:
         subject = _text(data.get('subject'), 500)
         body = _body(data.get('body'), 200000)
         if not subject:
-            raise UiError("Le sujet ne peut pas être vide.", 'draft_subject_empty', 400)
+            raise UiError("The subject cannot be empty.", 'draft_subject_empty', 400)
         if not body:
-            raise UiError("Le corps de la lettre ne peut pas être vide.", 'draft_body_empty', 400)
+            raise UiError("The letter body cannot be empty.", 'draft_body_empty', 400)
 
         def action(state):
             request = state.get('requests', {}).get(ref)
             if not request:
-                raise UiError("Aucune demande avec la référence %s." % ref, 'request_not_found', 404)
+                raise UiError("No request with reference %s." % ref, 'request_not_found', 404)
             if request.get('state') != 'draft' or request.get('sent_at'):
-                raise UiError("Cette lettre n'est plus modifiable.", 'request_not_draft', 409)
+                raise UiError("This letter can no longer be edited.", 'request_not_draft', 409)
             profile = state.get('profile')
             if not profile:
-                raise UiError("Renseignez d'abord votre profil.", 'profile_required', 409)
+                raise UiError("Set up your profile first.", 'profile_required', 409)
             if request.get('via') == 'form':
                 request.update(subject=subject, body=body)
             else:
                 broker = state.get('brokers', {}).get(request.get('broker')) or {}
                 if not broker.get('email'):
-                    raise UiError("Ce courtier n'a pas d'adresse e-mail.", 'no_email', 409)
+                    raise UiError("This broker has no email address.", 'no_email', 409)
                 path = fdb.write_draft(profile, broker['email'], subject, body, ref, 'request')
                 request.update(subject=subject, body=body, draft=path)
             fdb.log(request, 'Letter edited in the UI.')
@@ -1502,24 +1531,24 @@ class UiService:
     def edit_mail(self, ref, label, data):
         label = _text(label, 80)
         if not label or label == 'request':
-            raise UiError("Cette action ne s'applique qu'aux réponses et relances en file.", 'mail_kind_invalid', 400)
+            raise UiError("This action only applies to queued replies and reminders.", 'mail_kind_invalid', 400)
         subject = _text(data.get('subject'), 500)
         body = _body(data.get('body'), 200000)
         if not subject:
-            raise UiError("Le sujet ne peut pas être vide.", 'mail_subject_empty', 400)
+            raise UiError("The subject cannot be empty.", 'mail_subject_empty', 400)
         if not body:
-            raise UiError("Le corps du message ne peut pas être vide.", 'mail_body_empty', 400)
+            raise UiError("The message body cannot be empty.", 'mail_body_empty', 400)
 
         def action(state):
             items = [item for item in state.get('mail', []) if item.get('ref') == ref and item.get('label') == label]
             if len(items) != 1:
-                raise UiError("Ce suivi n'est plus dans la file d'envoi.", 'mail_not_found', 404)
+                raise UiError("This follow-up is no longer in the send queue.", 'mail_not_found', 404)
             profile = state.get('profile')
             if not profile:
-                raise UiError("Renseignez d'abord votre profil.", 'profile_required', 409)
+                raise UiError("Set up your profile first.", 'profile_required', 409)
             item = items[0]
             if not _valid_email(item.get('to', '')):
-                raise UiError("Ce suivi n'a pas de destinataire valide.", 'mail_recipient_invalid', 409)
+                raise UiError("This follow-up has no valid recipient.", 'mail_recipient_invalid', 409)
             fdb.write_draft(profile, item['to'], subject, body, ref, label)
             item.update(subject=subject, body=body)
             request = state.get('requests', {}).get(ref)
@@ -1534,12 +1563,12 @@ class UiService:
     def remove_mail(self, ref, label):
         label = _text(label, 80)
         if not label or label == 'request':
-            raise UiError("Cette action ne s'applique qu'aux réponses et relances en file.", 'mail_kind_invalid', 400)
+            raise UiError("This action only applies to queued replies and reminders.", 'mail_kind_invalid', 400)
 
         def action(state):
             items = [item for item in state.get('mail', []) if item.get('ref') == ref and item.get('label') == label]
             if len(items) != 1:
-                raise UiError("Ce suivi n'est plus dans la file d'envoi.", 'mail_not_found', 404)
+                raise UiError("This follow-up is no longer in the send queue.", 'mail_not_found', 404)
             self._backup(state, 'before-remove-follow-up')
             state['mail'] = [item for item in state.get('mail', []) if not (item.get('ref') == ref and item.get('label') == label)]
             request = state.get('requests', {}).get(ref)
@@ -1631,13 +1660,13 @@ class UiService:
 
     def send_smtp(self, data):
         if self.offline:
-            raise UiError("Le mode hors ligne interdit l'envoi SMTP.", 'offline', 403)
+            raise UiError("Offline mode forbids SMTP sending.", 'offline', 403)
         limit = _int(data.get('limit'), 20, 1, 50)
         password = str(data.get('password') or '')
         state = self.store.read()
         profile = state.get('profile')
         if not profile:
-            raise UiError("Renseignez d'abord votre profil.", 'profile_required', 409)
+            raise UiError("Set up your profile first.", 'profile_required', 409)
         try:
             host = fdb.smtp_host(profile)
         except (KeyError, TypeError):
@@ -1645,10 +1674,10 @@ class UiService:
         if not host:
             raise UiError(fdb.SMTP_HELP, 'smtp_host_unknown', 400)
         if not password and not os.environ.get('FDB_SMTP_PASS'):
-            raise UiError("Saisissez un mot de passe d'application pour cette session. Il ne sera pas enregistré.", 'smtp_password_required', 400)
+            raise UiError("Enter an app password for this session. It will not be stored.", 'smtp_password_required', 400)
         invalid = [item for item in self._unsent(state) if not _valid_email(item.get('to', ''))]
         if invalid:
-            raise UiError("Une ou plusieurs lettres n'ont pas de destinataire valide. Corrigez la file avant d'envoyer.", 'invalid_recipient', 409)
+            raise UiError("One or more letters have no valid recipient. Fix the queue before sending.", 'invalid_recipient', 409)
 
         def action(current):
             before = {item['ref'] + ':' + item['label'] for item in self._unsent(current)}
@@ -1763,20 +1792,20 @@ class UiService:
         state = self.store.read()
         text = _body(data.get('text'))
         if not text:
-            raise UiError("Collez d'abord la réponse du courtier.", 'reply_empty', 400)
+            raise UiError("Paste the broker reply first.", 'reply_empty', 400)
         ref = _text(data.get('ref'), 40) or fdb.find_ref(state, text)
         request = state.get('requests', {}).get(ref) if ref else None
         if ref and not request:
-            raise UiError("Aucune demande avec la référence %s." % ref, 'request_not_found', 404)
+            raise UiError("No request with reference %s." % ref, 'request_not_found', 404)
         kind = fdb.classify(fdb.request_reply_words(state, request, text) if request else text, state.get('learned', ()))
         can_apply = bool(request and request.get('state') != 'draft')
         blocked = ''
         if not ref:
-            blocked = "Référence introuvable : précisez-la ou incluez le sujet de la demande."
+            blocked = "Reference not found: specify it or include the request subject."
         elif not request:
-            blocked = "Demande introuvable."
+            blocked = "Request not found."
         elif request.get('state') == 'draft':
-            blocked = "La lettre n'a pas encore été envoyée."
+            blocked = "The letter has not been sent yet."
         return {
             'ref': ref,
             'kind': kind,
@@ -1790,7 +1819,7 @@ class UiService:
     def apply_reply(self, data):
         text = _body(data.get('text'))
         if not text:
-            raise UiError("Collez d'abord la réponse du courtier.", 'reply_empty', 400)
+            raise UiError("Paste the broker reply first.", 'reply_empty', 400)
         ref = _text(data.get('ref'), 40)
 
         def action(state):
@@ -1879,18 +1908,18 @@ class UiService:
 
     def inbox(self, data):
         if self.offline:
-            raise UiError("Le mode hors ligne interdit la lecture IMAP.", 'offline', 403)
+            raise UiError("Offline mode forbids IMAP reading.", 'offline', 403)
         state = self.store.read()
         profile = state.get('profile')
         if not profile:
-            raise UiError("Renseignez d'abord votre profil.", 'profile_required', 409)
+            raise UiError("Set up your profile first.", 'profile_required', 409)
         try:
             host = fdb.imap_host(profile)
         except (KeyError, TypeError, fdb.Oops) as problem:
-            raise UiError("Fournisseur IMAP inconnu. Renseignez l'adresse du serveur IMAP dans les paramètres de lancement.", 'imap_host_unknown', 400, str(problem))
+            raise UiError("Unknown IMAP provider. Enter the IMAP server address in the startup settings.", 'imap_host_unknown', 400, str(problem))
         password = str(data.get('password') or '')
         if not password and not os.environ.get('FDB_SMTP_PASS'):
-            raise UiError("Saisissez le mot de passe d'application de cette boîte. Il ne sera pas enregistré.", 'imap_password_required', 400)
+            raise UiError("Enter this mailbox's app password. It will not be stored.", 'imap_password_required', 400)
 
         def action(current):
             messages = fdb.inbox(current, password or None)
@@ -2029,14 +2058,15 @@ class UiService:
                 try:
                     counts = self._import_bundled(state)
                     done['new_brokers'] = counts.get('new', 0)
-                    done['notes'].append("Mode hors ligne : la liste livrée a été utilisée.")
-                except Exception as problem:
-                    done['notes'].append("La liste livrée n'a pas pu être importée : %s" % str(problem)[:160])
+                    done['notes'].append("Offline mode: the bundled list was used.")
+                except Exception:
+                    # Notes are returned to the client even when the routine succeeds.
+                    done['notes'].append("Could not import the bundled list.")
             else:
                 try:
                     done['new_brokers'] = fdb.load_brokers(state).get('new', 0)
-                except Exception as problem:
-                    done['notes'].append("La liste n'a pas été rafraîchie : %s" % (str(problem) or type(problem).__name__)[:160])
+                except Exception:
+                    done['notes'].append("Could not refresh the list.")
             done['letters_written'] = len(fdb.prepare(state, limit))
             fdb.prepare_forms(state, limit)
             done['forms_waiting'] = sum(1 for request in state.get('requests', {}).values() if _form_waiting(request))

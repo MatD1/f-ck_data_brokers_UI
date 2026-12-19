@@ -82,7 +82,7 @@ def import_brokers():
 @bp.post('/brokers/skip')
 def skip_brokers():
     data = payload()
-    confirm(data, 'skip_not_confirmed', "Confirmez l'exclusion des courtiers.")
+    confirm(data, 'skip_not_confirmed', "Confirm excluding the brokers.")
     return jsonify(svc().skip_brokers(data))
 
 
@@ -120,13 +120,13 @@ def generate_requests():
 def mark_sent():
     data = payload()
     if data.get('all'):
-        confirm(data, 'mark_all_not_confirmed', 'Confirmez le marquage de toutes les lettres.')
+        confirm(data, 'mark_all_not_confirmed', 'Confirm marking all letters as sent.')
     return jsonify(svc().mark_sent(data))
 
 
 @bp.post('/requests/<ref>/noid')
 def noid(ref):
-    confirm(payload(), 'noid_not_confirmed', "Confirmez le refus d'envoyer une pièce d'identité.")
+    confirm(payload(), 'noid_not_confirmed', "Confirm refusing to send an identity document.")
     return jsonify(svc().noid(ref))
 
 
@@ -138,7 +138,7 @@ def send_view():
 @bp.post('/send/smtp')
 def send_smtp():
     data = payload()
-    confirm(data, 'send_not_confirmed', "Confirmez l'envoi des lettres.")
+    confirm(data, 'send_not_confirmed', "Confirm sending the letters.")
     return jsonify(svc().send_smtp(data))
 
 
@@ -185,7 +185,7 @@ def inbox_context():
 @bp.post('/inbox')
 def inbox_read():
     data = payload()
-    confirm(data, 'inbox_not_confirmed', 'Confirmez la lecture de votre boîte mail.')
+    confirm(data, 'inbox_not_confirmed', 'Confirm reading your mailbox.')
     return jsonify(svc().inbox(data))
 
 
@@ -197,7 +197,7 @@ def edit_mail(ref, label):
 @bp.post('/mail/remove')
 def remove_mail():
     data = payload()
-    confirm(data, 'mail_remove_not_confirmed', 'Confirmez le retrait de ce suivi.')
+    confirm(data, 'mail_remove_not_confirmed', 'Confirm removing this follow-up.')
     return jsonify(svc().remove_mail(data.get('ref', ''), data.get('label', '')))
 
 

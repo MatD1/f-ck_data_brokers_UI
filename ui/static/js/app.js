@@ -47,9 +47,32 @@ const ctx = {
 function parseToken() {
   const raw = location.hash || '';
   if (!raw.startsWith('#t=')) return;
-  const token = decodeURIComponent(raw.slice(3).split('&', 1)[0]);
-  setToken(token);
+  try {
+    setToken(decodeURIComponent(raw.slice(3).split('&', 1)[0]));
+  } catch (error) {
+    history.replaceState(null, '', '#/dashboard');
+    throw new ApiError(translate("L'URL d'accès n'est pas valide."), 'invalid_url', 401);
+  }
   history.replaceState(null, '', '#/dashboard');
+}
+
+function switchLanguage(event) {
+  const persisted = setLanguage(getLanguage() === 'fr' ? 'en' : 'fr');
+  if (persisted) {
+    location.reload();
+    return;
+  }
+  updateLanguageButton(event.currentTarget);
+  if (!appRoot.hidden) {
+    updateChrome();
+    render().catch(handleRenderError);
+  }
+}
+
+function bootLanguageButton() {
+  const button = el('button', { class: 'btn ghost small', onclick: switchLanguage });
+  updateLanguageButton(button);
+  return button;
 }
 
 function showAuth(message) {
@@ -57,7 +80,7 @@ function showAuth(message) {
   boot.hidden = false;
   const input = el('input', {
     class: 'input', type: 'password', placeholder: "Jeton d'accès",
-    autocomplete: 'off', spellcheck: 'false', 'aria-label': "Jeton d'accès",
+    autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'token-message', 'aria-label': "Jeton d'accès",
   });
   const submit = () => {
     const value = input.value.trim();
@@ -77,13 +100,20 @@ function showAuth(message) {
   boot.replaceChildren(el('div', { class: 'boot-card' },
     el('p', { class: 'eyebrow' }, 'f*ck_data_brokers'),
     el('h1', {}, 'Interface locale'),
-    el('p', {}, message || "L'URL d'accès n'est pas valide."),
-    el('p', { class: 'muted' }, "Le jeton reste le même après un redémarrage : il est enregistré dans le dossier de données et le navigateur le conserve. Copiez-le depuis les logs du conteneur, ou ouvrez l'URL complète avec #t=…"),
+    el('p', { id: 'token-message', role: 'status' }, message),
+    el('p', { class: 'muted' }, "Pour obtenir l’URL privée de fdb_web, exécutez la commande avec le compte et la configuration du serveur."),
+    el('p', {}, el('code', {}, 'python -m fdb_web --print-token')),
+    el('p', { class: 'muted' }, 'Avec Docker Compose, cette commande utilise le port publié (FDB_UI_PORT) ou l’URL publique configurée.'),
+    el('p', {}, el('code', {}, 'docker compose exec fdb-ui python -m fdb_web --print-token')),
+    el('p', { class: 'muted small' }, 'Avec fdb_ui.py, ouvrez l’URL privée du fichier indiqué au démarrage.'),
+    el('p', { class: 'muted' }, 'Ouvrez l’URL complète ou collez uniquement le jeton après #t=. Gardez cette URL privée.'),
     el('div', { class: 'stack' },
       input,
       el('div', { class: 'actions' },
         el('button', { class: 'btn primary', onclick: submit }, 'Utiliser ce jeton'),
-        el('button', { class: 'btn', onclick: () => location.reload() }, 'Réessayer')))));
+        el('button', { class: 'btn', onclick: () => location.reload() }, 'Réessayer'),
+        bootLanguageButton()))));
+  applyLanguage(boot);
   input.focus();
 }
 
@@ -95,7 +125,9 @@ function showFatal(message) {
     el('h1', {}, 'Le serveur local ne répond pas'),
     el('p', {}, message),
     el('p', { class: 'muted' }, 'Vérifiez que le conteneur ou python -m fdb_web tourne toujours.'),
-    el('button', { class: 'btn primary', type: 'button', onclick: () => location.reload() }, 'Réessayer')));
+    el('button', { class: 'btn primary', type: 'button', onclick: () => location.reload() }, 'Réessayer'),
+    bootLanguageButton()));
+  applyLanguage(boot);
 }
 
 function parseRoute() {
@@ -118,11 +150,11 @@ function updateChrome() {
   modeBadge.textContent = translate(app.meta.offline ? 'Hors ligne' : app.meta.read_only ? 'Lecture seule' : 'Local');
 }
 
-function updateLanguageButton() {
-  if (!languageButton) return;
+function updateLanguageButton(button = languageButton) {
+  if (!button) return;
   const english = getLanguage() === 'en';
-  languageButton.textContent = english ? 'FR' : 'EN';
-  languageButton.setAttribute('aria-label', english ? 'Switch to French' : 'Passer en anglais');
+  button.textContent = english ? 'FR' : 'EN';
+  button.setAttribute('aria-label', english ? translate('Passer en français') : 'Passer en anglais');
 }
 
 function updateNav(name) {
@@ -158,7 +190,7 @@ async function render() {
 
 function handleRenderError(error) {
   if (error instanceof ApiError && error.status === 401) {
-    showAuth("Le jeton n'est plus valide. Collez le jeton courant ou ouvrez l'URL avec #t=…");
+    showAuth("Le jeton n’est plus valide. Saisissez le jeton actuel.");
     return;
   }
   main.replaceChildren(el('div', { class: 'card' },
@@ -189,10 +221,7 @@ function bindShell() {
     applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   });
   if (languageButton) {
-    languageButton.addEventListener('click', () => {
-      setLanguage(getLanguage() === 'fr' ? 'en' : 'fr');
-      location.reload();
-    });
+    languageButton.addEventListener('click', switchLanguage);
   }
   menuButton.addEventListener('click', () => {
     const open = sidebar.classList.toggle('open');
@@ -208,18 +237,16 @@ function bindShell() {
 }
 
 async function bootApp() {
-  initI18n();
-  updateLanguageButton();
   parseToken();
   if (!getToken()) {
-    showAuth("Cette page n'a pas encore de jeton. Ouvrez l'URL complète avec #t=… ou collez le jeton ci-dessous.");
+    showAuth("Saisissez votre jeton d’accès pour continuer.");
     return;
   }
   try {
     app.meta = await api('/api/meta');
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      showAuth("Le jeton d'accès n'est pas valide. Collez le jeton courant ou ouvrez l'URL avec #t=…");
+      showAuth("Ce jeton n'est pas valide.");
     } else {
       showFatal(errorText(error));
     }
@@ -240,6 +267,8 @@ window.addEventListener('unhandledrejection', (event) => {
   toast(errorText(event.reason), 'error');
 });
 
+initI18n();
+updateLanguageButton();
 bootApp().catch((error) => {
   if (error instanceof ApiError && error.status === 401) showAuth(error.message);
   else showFatal(errorText(error));

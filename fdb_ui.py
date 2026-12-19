@@ -3,9 +3,9 @@
 
     python fdb_ui.py
 
-The server binds to 127.0.0.1 only.  The access token is generated for this
-process and placed in the URL fragment printed at startup.  Nothing is sent
-to a third party by the UI itself.
+The server binds to 127.0.0.1 by default. The private URL contains a
+per-process token and is kept in a temporary file while the server runs.
+The UI itself sends nothing to third parties.
 """
 import argparse
 import ipaddress
@@ -15,9 +15,9 @@ import os
 import secrets
 import signal
 import sys
+import tempfile
 import threading
 import time
-import traceback
 import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -122,7 +122,7 @@ class AutoScheduler(threading.Thread):
                     self.last_result['complaints_ready'], self.last_result['waiting_to_send'])
             except Exception as problem:
                 self.last_error = (str(problem) or type(problem).__name__)[:240]
-                self.logger.warning('Scheduled routine failed: %s', self.last_error)
+                self.logger.warning('Scheduled routine failed: %s', type(problem).__name__)
             wait = self.interval
             if any(word in self.last_error.lower() for word in ('profile', 'setup', 'who you are')):
                 wait = min(self.interval, 300)
@@ -207,6 +207,8 @@ class UiHandler(BaseHTTPRequestHandler):
             pass
 
     def _send_error(self, status, code, message, detail=None, field=None):
+        if status >= 500:
+            message, detail, field = 'An internal error occurred.', None, None
         self._send_json({'error': {'code': code, 'message': message, 'detail': detail, 'field': field}}, status)
 
     def _serve_file(self, relative, content_type):
@@ -214,7 +216,7 @@ class UiHandler(BaseHTTPRequestHandler):
         try:
             data = target.read_bytes()
         except OSError:
-            self._send_error(404, 'not_found', 'Fichier introuvable.')
+            self._send_error(404, 'not_found', 'File not found.')
             return
         self._send_bytes(data, content_type)
 
@@ -226,10 +228,10 @@ class UiHandler(BaseHTTPRequestHandler):
     def _check_host(self):
         host = str(self.headers.get('Host') or '').lower()
         if not host:
-            raise service.UiError('En-tête Host absent.', 'bad_host', 400)
+            raise service.UiError('Host header missing.', 'bad_host', 400)
         allowed = getattr(self.server, 'allowed_hosts', set())
         if host not in allowed:
-            raise service.UiError('Hôte non autorisé. Utilisez 127.0.0.1 ou localhost.', 'bad_host', 421)
+            raise service.UiError('Host not allowed. Use 127.0.0.1 or localhost.', 'bad_host', 421)
 
     def _check_token(self, path):
         if path == '/api/health':
@@ -237,39 +239,39 @@ class UiHandler(BaseHTTPRequestHandler):
         token = str(self.headers.get('X-FDB-Token') or '')
         expected = getattr(self.server, 'token', '')
         if not token.isascii() or not expected or not secrets.compare_digest(token, expected):
-            raise service.UiError("Jeton d'accès invalide. Utilisez l'URL affichée dans le terminal.", 'unauthorized', 401)
+            raise service.UiError("Invalid access token.", 'unauthorized', 401)
 
     def _check_origin(self, method):
         if method == 'GET':
             return
         origin = str(self.headers.get('Origin') or '')
         if origin and origin not in getattr(self.server, 'allowed_origins', set()):
-            raise service.UiError('Origine non autorisée.', 'forbidden_origin', 403)
+            raise service.UiError('Origin not allowed.', 'forbidden_origin', 403)
 
     def _read_json(self):
         length = self.headers.get('Content-Length')
         if length is None:
-            raise service.UiError('Corps de requête sans Content-Length.', 'length_required', 411)
+            raise service.UiError('Missing Content-Length header.', 'length_required', 411)
         try:
             length = int(length)
         except ValueError:
-            raise service.UiError('Content-Length invalide.', 'bad_length', 400)
+            raise service.UiError('Invalid Content-Length header.', 'bad_length', 400)
         if length < 0:
-            raise service.UiError('Content-Length invalide.', 'bad_length', 400)
+            raise service.UiError('Invalid Content-Length header.', 'bad_length', 400)
         if length > MAX_BODY:
-            raise service.UiError('Corps de requête trop volumineux.', 'payload_too_large', 413)
+            raise service.UiError('Request body too large.', 'payload_too_large', 413)
         if length == 0:
             return {}
         ctype = str(self.headers.get('Content-Type') or '').split(';', 1)[0].strip().lower()
         if ctype and ctype != 'application/json':
-            raise service.UiError('Le corps doit être du JSON.', 'unsupported_media_type', 415)
+            raise service.UiError('The body must be JSON.', 'unsupported_media_type', 415)
         raw = self.rfile.read(length)
         try:
             payload = json.loads(raw.decode('utf-8'))
         except (UnicodeDecodeError, json.JSONDecodeError):
-            raise service.UiError('JSON invalide.', 'invalid_json', 400)
+            raise service.UiError('Invalid JSON.', 'invalid_json', 400)
         if not isinstance(payload, dict):
-            raise service.UiError('Le corps JSON doit être un objet.', 'invalid_json', 400)
+            raise service.UiError('The JSON body must be an object.', 'invalid_json', 400)
         return payload
 
     # ---------------------------------------------------------------- methods
@@ -287,10 +289,10 @@ class UiHandler(BaseHTTPRequestHandler):
         self._handle('PUT')
 
     def do_DELETE(self):
-        self._send_error(405, 'method_not_allowed', 'Méthode non autorisée.')
+        self._send_error(405, 'method_not_allowed', 'Method not allowed.')
 
     def do_OPTIONS(self):
-        self._send_error(405, 'method_not_allowed', 'Méthode non autorisée.')
+        self._send_error(405, 'method_not_allowed', 'Method not allowed.')
 
     def _handle(self, method):
         try:
@@ -302,7 +304,7 @@ class UiHandler(BaseHTTPRequestHandler):
                 self._check_origin(method)
                 if (method not in ('GET', 'HEAD') and path not in READ_ONLY_POSTS
                         and getattr(self.server, 'read_only', False)):
-                    raise service.UiError("L'interface est en lecture seule.", 'read_only', 403)
+                    raise service.UiError("The interface is read-only.", 'read_only', 403)
             if method == 'GET':
                 self._route_get(path, parsed.query)
             elif method == 'HEAD':
@@ -312,43 +314,20 @@ class UiHandler(BaseHTTPRequestHandler):
             elif method == 'PUT':
                 self._route_put(path, self._read_json())
             else:
-                raise service.UiError('Méthode non autorisée.', 'method_not_allowed', 405)
+                raise service.UiError('Method not allowed.', 'method_not_allowed', 405)
         except service.UiError as problem:
             self._send_error(problem.status, problem.code, problem.message, problem.detail, problem.field)
         except fdb.Oops as problem:
             raw = str(problem)
             code, status = self._oops_status(raw)
-            self._send_error(status, code, self._oops_message(raw), raw)
+            self._send_error(status, code, service.oops_message(raw), raw)
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception as problem:  # keep the server alive; never show a traceback to the browser
             logger = getattr(self.server, 'logger', None)
             if logger:
-                logger.exception('Unhandled request error: %s', type(problem).__name__)
-            else:
-                traceback.print_exc()
-            self._send_error(500, 'internal_error', "Une erreur interne est survenue.", str(problem))
-
-    def _oops_message(self, message):
-        replacements = {
-            'Tell me who you are first': "Renseignez d'abord votre profil (nom, e-mail, juridiction).",
-            'Use your full legal name, first and last': 'Indiquez votre nom légal complet, prénom et nom.',
-            'That does not look like an email address': "Cette adresse e-mail n'est pas valide.",
-            'The other email has to be different from the first one': 'La seconde adresse e-mail doit être différente de la première.',
-            'Where you live must be one of': 'Choisissez une juridiction dans la liste.',
-            'A broker needs a name and a privacy email address': "Un courtier a besoin d'un nom et d'une adresse e-mail de confidentialité.",
-            'That reply is empty': 'La réponse est vide. Collez ce que le courtier a écrit.',
-            'cannot tell which request': "Je n'arrive pas à identifier la demande. Précisez la référence req-….",
-            'No request with reference': "Aucune demande ne correspond à cette référence.",
-            'That letter has not been sent yet': "Cette lettre n'a pas encore été envoyée.",
-            'not waiting on a form': "Cette demande n'attend pas de formulaire.",
-            'No privacy law backs this request': "Aucune loi ne soutient cette demande : il n'y a pas d'autorité à saisir.",
-            'Your email provider refused that password': "Votre fournisseur a refusé le mot de passe. Utilisez un mot de passe d'application, pas votre mot de passe normal.",
-        }
-        for prefix, replacement in replacements.items():
-            if prefix in message:
-                return replacement
-        return message
+                logger.error('Unhandled request error: %s', type(problem).__name__)
+            self._send_error(500, 'internal_error', "An internal error occurred.")
 
     def _oops_status(self, message):
         if 'Tell me who you are first' in message:
@@ -383,20 +362,20 @@ class UiHandler(BaseHTTPRequestHandler):
         elif path == '/api/health':
             self._send_json({'ok': True})
         else:
-            self._send_error(404, 'not_found', 'Ressource introuvable.')
+            self._send_error(404, 'not_found', 'Resource not found.')
 
     def _route_get(self, path, query):
         if path in ('/', '/index.html'):
             self._serve_index()
             return
         if path == '/favicon.ico':
-            self._send_error(404, 'not_found', 'Ressource introuvable.')
+            self._send_error(404, 'not_found', 'Resource not found.')
             return
         if path.startswith('/static/'):
             name = path[len('/static/'):]
             target = STATIC_FILES.get(name)
             if not target:
-                self._send_error(404, 'not_found', 'Ressource introuvable.')
+                self._send_error(404, 'not_found', 'Resource not found.')
                 return
             self._serve_file(target[0], target[1])
             return
@@ -450,7 +429,7 @@ class UiHandler(BaseHTTPRequestHandler):
         if len(parts) == 3 and parts[:2] == ['api', 'requests']:
             self._send_json(self.server.service.get_request(parts[2]))
             return
-        self._send_error(404, 'not_found', 'Route introuvable.')
+        self._send_error(404, 'not_found', 'Route not found.')
 
     def _route_post(self, path, payload):
         if path == '/api/replies/classify':
@@ -466,7 +445,7 @@ class UiHandler(BaseHTTPRequestHandler):
             self._send_json(self.server.service.import_brokers(payload))
             return
         if path == '/api/brokers/skip':
-            self._require_confirm(payload, 'skip_not_confirmed', "Confirmez l'exclusion des courtiers.")
+            self._require_confirm(payload, 'skip_not_confirmed', "Confirm excluding the brokers.")
             self._send_json(self.server.service.skip_brokers(payload))
             return
         if path == '/api/requests/generate':
@@ -474,25 +453,25 @@ class UiHandler(BaseHTTPRequestHandler):
             return
         if path == '/api/requests/mark-sent':
             if payload.get('all'):
-                self._require_confirm(payload, 'mark_all_not_confirmed', "Confirmez le marquage de toutes les lettres.")
+                self._require_confirm(payload, 'mark_all_not_confirmed', "Confirm marking all letters as sent.")
             self._send_json(self.server.service.mark_sent(payload))
             return
         if path == '/api/forms/generate':
             self._send_json(self.server.service.forms_generate(payload))
             return
         if path == '/api/send/smtp':
-            self._require_confirm(payload, 'send_not_confirmed', "Confirmez l'envoi des lettres.")
+            self._require_confirm(payload, 'send_not_confirmed', "Confirm sending the letters.")
             self._send_json(self.server.service.send_smtp(payload))
             return
         if path == '/api/replies':
             self._send_json(self.server.service.apply_reply(payload))
             return
         if path == '/api/inbox':
-            self._require_confirm(payload, 'inbox_not_confirmed', 'Confirmez la lecture de votre boîte mail.')
+            self._require_confirm(payload, 'inbox_not_confirmed', 'Confirm reading your mailbox.')
             self._send_json(self.server.service.inbox(payload))
             return
         if path == '/api/mail/remove':
-            self._require_confirm(payload, 'mail_remove_not_confirmed', 'Confirmez le retrait de ce suivi.')
+            self._require_confirm(payload, 'mail_remove_not_confirmed', 'Confirm removing this follow-up.')
             self._send_json(self.server.service.remove_mail(payload.get('ref', ''), payload.get('label', '')))
             return
         if path == '/api/state/backup':
@@ -509,10 +488,10 @@ class UiHandler(BaseHTTPRequestHandler):
             return
         parts = [urllib.parse.unquote(part) for part in path.strip('/').split('/') if part]
         if len(parts) == 4 and parts[:2] == ['api', 'requests'] and parts[3] == 'noid':
-            self._require_confirm(payload, 'noid_not_confirmed', "Confirmez le refus d'envoyer une pièce d'identité.")
+            self._require_confirm(payload, 'noid_not_confirmed', "Confirm refusing to send an identity document.")
             self._send_json(self.server.service.noid(parts[2]))
             return
-        self._send_error(404, 'not_found', 'Route introuvable.')
+        self._send_error(404, 'not_found', 'Route not found.')
 
     def _route_put(self, path, payload):
         if path == '/api/profile':
@@ -525,7 +504,7 @@ class UiHandler(BaseHTTPRequestHandler):
         if len(parts) == 4 and parts[:2] == ['api', 'mail']:
             self._send_json(self.server.service.edit_mail(parts[2], parts[3], payload))
             return
-        self._send_error(404, 'not_found', 'Route introuvable.')
+        self._send_error(404, 'not_found', 'Route not found.')
 
     def _require_confirm(self, payload, code, message):
         if not payload.get('confirm'):
@@ -578,7 +557,7 @@ def _configure_environment(args):
     if args.home:
         home = Path(args.home).expanduser().resolve()
         if home.exists() and not home.is_dir():
-            raise SystemExit("L'option --home doit pointer vers un dossier : %s" % home)
+            raise SystemExit("--home must point to a directory: %s" % home)
         os.environ['FDB_HOME'] = str(home)
     if args.smtp_host:
         os.environ['FDB_SMTP_HOST'] = args.smtp_host
@@ -593,52 +572,52 @@ def _configure_environment(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog='fdb_ui',
-        description="Interface locale pour f*ck_data_brokers. Tout reste sur cet ordinateur.",
+        description="Local interface for f*ck_data_brokers. Data stays on this computer.",
     )
-    parser.add_argument('--port', type=int, default=8765, help='port local (defaut : 8765)')
-    parser.add_argument('--host', default='127.0.0.1', help="adresse IPv4 d'écoute (défaut : 127.0.0.1)")
-    parser.add_argument('--allow-remote', action='store_true', help='autoriser une adresse non loopback')
-    parser.add_argument('--public-url', default='', help='URL affichee (defaut : http://HOST:PORT/)')
-    parser.add_argument('--no-browser', action='store_true', help="ne pas ouvrir le navigateur")
-    parser.add_argument('--offline', action='store_true', help='liste livrée uniquement, pas de rafraîchissement ni SMTP')
-    parser.add_argument('--read-only', action='store_true', help='consultation seule, aucune mutation')
-    parser.add_argument('--home', default='', help='dossier FDB_HOME (defaut : ~/.fuck_data_brokers)')
-    parser.add_argument('--smtp-host', default='', help='serveur SMTP pour cette session (FDB_SMTP_HOST)')
-    parser.add_argument('--smtp-port', type=int, default=0, help='port SMTP pour cette session (FDB_SMTP_PORT)')
-    parser.add_argument('--smtp-user', default='', help='utilisateur SMTP pour cette session (FDB_SMTP_USER)')
-    parser.add_argument('--imap-host', default='', help='serveur IMAP pour cette session (FDB_IMAP_HOST)')
-    parser.add_argument('--verbose', action='store_true', help='afficher les methodes et chemins, sans query string')
-    parser.add_argument('--log-file', default=os.environ.get('FDB_UI_LOG') or '', help='fichier de log opérationnel persistant')
-    parser.add_argument('--auto-interval', type=int, default=env_int('FDB_UI_AUTO_INTERVAL', 0), help='routine auto en secondes (0 = désactivée)')
-    parser.add_argument('--auto-limit', type=int, default=env_int('FDB_UI_AUTO_LIMIT', 20, 1, 100), help='lettres par routine planifiée')
-    parser.add_argument('--auto-initial-delay', type=int, default=env_int('FDB_UI_AUTO_INITIAL_DELAY', 60), help='délai avant la première routine planifiée')
-    parser.add_argument('--version', action='store_true', help='afficher les versions')
+    parser.add_argument('--port', type=int, default=8765, help='local port (default: 8765)')
+    parser.add_argument('--host', default='127.0.0.1', help="IPv4 bind address (default: 127.0.0.1)")
+    parser.add_argument('--allow-remote', action='store_true', help='allow a non-loopback bind address')
+    parser.add_argument('--public-url', default='', help='public URL (default: http://HOST:PORT/)')
+    parser.add_argument('--no-browser', action='store_true', help="do not open a browser")
+    parser.add_argument('--offline', action='store_true', help='use the bundled list only and disable registry access, SMTP and IMAP')
+    parser.add_argument('--read-only', action='store_true', help='allow read-only access')
+    parser.add_argument('--home', default='', help='FDB_HOME directory (default: ~/.fuck_data_brokers)')
+    parser.add_argument('--smtp-host', default='', help='SMTP server for this session (FDB_SMTP_HOST)')
+    parser.add_argument('--smtp-port', type=int, default=0, help='SMTP port for this session (FDB_SMTP_PORT)')
+    parser.add_argument('--smtp-user', default='', help='SMTP user for this session (FDB_SMTP_USER)')
+    parser.add_argument('--imap-host', default='', help='IMAP server for this session (FDB_IMAP_HOST)')
+    parser.add_argument('--verbose', action='store_true', help='log methods and paths without query strings')
+    parser.add_argument('--log-file', default=os.environ.get('FDB_UI_LOG') or '', help='persistent operational log file')
+    parser.add_argument('--auto-interval', type=int, default=env_int('FDB_UI_AUTO_INTERVAL', 0), help='scheduled routine interval in seconds (0 disables it)')
+    parser.add_argument('--auto-limit', type=int, default=env_int('FDB_UI_AUTO_LIMIT', 20, 1, 100), help='letters per scheduled run')
+    parser.add_argument('--auto-initial-delay', type=int, default=env_int('FDB_UI_AUTO_INITIAL_DELAY', 60), help='delay in seconds before the first scheduled run')
+    parser.add_argument('--version', action='store_true', help='show version information')
     args = parser.parse_args(argv)
     if args.version:
         print('fdb_ui %s / fuck_data_brokers %s' % (service.UI_VERSION, fdb.VERSION))
         return 0
     if not 0 <= args.port <= 65535:
-        print('Le port doit être compris entre 0 et 65535.')
+        print('Port must be between 0 and 65535.')
         return 2
     try:
         bind_ip = ipaddress.ip_address(args.host)
     except ValueError:
-        print("L'adresse d'écoute doit être une adresse IPv4 précise, par exemple 203.0.113.10.")
+        print("Use a specific IPv4 bind address, such as 203.0.113.10.")
         return 2
     if bind_ip.version != 4:
-        print("Cette version accepte une adresse IPv4 pour --host.")
+        print("--host requires an IPv4 address.")
         return 2
     if bind_ip.is_unspecified and not args.allow_remote:
-        print("N'utilisez pas 0.0.0.0 sans --allow-remote : indiquez l'adresse IPv4 précise de l'hôte.")
+        print("Binding to 0.0.0.0 requires --allow-remote. Use a specific IPv4 address.")
         return 2
     if not bind_ip.is_loopback and not args.allow_remote:
-        print("Une adresse non loopback expose l'interface au réseau. Ajoutez --allow-remote si c'est voulu.")
+        print("A non-loopback address exposes the interface to the network. Add --allow-remote if intended.")
         return 2
     if not bind_ip.is_loopback:
         print()
-        print("  ATTENTION : l'interface sera accessible sur le réseau local en HTTP non chiffré.")
-        print("  Toute personne qui obtient l'URL avec le jeton peut lire et modifier vos données.")
-        print("  N'utilisez qu'un réseau de confiance, ou préférez un tunnel SSH.")
+        print("  WARNING: The interface will be accessible on the local network over unencrypted HTTP.")
+        print("  Anyone with the access URL and token can read and change your data.")
+        print("  Use only a trusted network or an SSH tunnel.")
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(errors='replace')
@@ -656,25 +635,30 @@ def main(argv=None):
     try:
         httpd = make_server(ui_service, args.port, host=args.host, verbose=args.verbose, read_only=args.read_only)
     except OSError as problem:
-        print("Impossible d'ouvrir le port %s : %s" % (args.port, problem))
-        print('Essayez un autre port avec --port, ou fermez le programme qui utilise déjà ce port.')
+        print("Could not open port %s: %s" % (args.port, problem))
+        print('Try another port with --port or close the program using this port.')
         return 1
     httpd.logger = logger
     port = httpd.server_address[1]
     public = (args.public_url or ('http://%s:%d/' % (args.host, port))).rstrip('/')
     url = public + '/#t=' + urllib.parse.quote(httpd.token)
     print()
-    print('  f*ck_data_brokers — interface locale')
-    print('  État      : %s' % (fdb.home() / 'state.json'))
-    print('  Écoute    : %s/' % public)
-    print('  Accès     : %s' % url)
+    print('  f*ck_data_brokers — local interface')
+    print('  State     : %s' % (fdb.home() / 'state.json'))
+    print('  Origin    : %s' % service.startup_origin(public))
+    # The legacy server has a per-process token. A separate --print-token
+    # invocation cannot recover it, including when running without a browser.
+    access_dir = tempfile.TemporaryDirectory(prefix='fdb-ui-')
+    access_file = Path(access_dir.name) / 'access-url'
+    access_file.write_text(url + '\n', encoding='utf-8')
+    print('  Access    : private URL in %s until shutdown' % access_file)
     if args.offline:
-        print('  Mode      : hors ligne (liste livrée, SMTP désactivé)')
+        print('  Mode      : offline (bundled list, SMTP disabled)')
     if args.read_only:
-        print('  Mode      : lecture seule')
-    print('  Arrêt     : Ctrl+C')
+        print('  Mode      : read-only')
+    print('  Stop      : Ctrl+C')
     if args.auto_interval > 0:
-        print('  Routine   : toutes les %d secondes (max %d lettres, sans envoi)' % (max(60, args.auto_interval), args.auto_limit))
+        print('  Routine   : every %d seconds (up to %d letters, no sending)' % (max(60, args.auto_interval), args.auto_limit))
     if args.log_file:
         print('  Logs      : %s' % Path(args.log_file).expanduser())
     print()
@@ -704,12 +688,13 @@ def main(argv=None):
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print('\nArrêt.')
+        print('\nStopped.')
     finally:
         if scheduler:
             scheduler.stop()
             scheduler.join(timeout=3)
         httpd.server_close()
+        access_dir.cleanup()
     return 0
 
 

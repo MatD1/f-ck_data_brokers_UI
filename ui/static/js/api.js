@@ -1,3 +1,5 @@
+import { translate, fromEnglish } from './i18n.js';
+
 const TOKEN_KEY = 'fdb_ui_token';
 let memoryToken = '';
 
@@ -66,12 +68,12 @@ async function parseResponse(response) {
     try {
       data = JSON.parse(text);
     } catch (error) {
-      throw new ApiError('Réponse illisible du serveur local.', 'bad_response', response.status);
+      throw new ApiError(translate('Réponse illisible du serveur local.'), 'bad_response', response.status);
     }
   }
   if (!response.ok) {
     const problem = (data && data.error) || {};
-    throw new ApiError(problem.message || ('Erreur locale ' + response.status), problem.code || 'http_error', response.status, problem.detail || null);
+    throw new ApiError(fromEnglish(problem.message) || (translate('Erreur locale ') + response.status), problem.code || 'http_error', response.status, problem.detail || null);
   }
   return data;
 }
@@ -97,7 +99,7 @@ export async function api(path, options = {}) {
       signal: options.signal || null,
     });
   } catch (error) {
-    throw new ApiError('Le serveur local ne répond pas. Vérifiez que fdb_ui.py tourne toujours.', 'network_error', 0);
+    throw new ApiError(translate('Impossible de joindre le serveur local.'), 'network_error', 0);
   }
   return parseResponse(response);
 }
@@ -108,10 +110,10 @@ export async function apiDownload(path, filename) {
   if (token) headers['X-FDB-Token'] = token;
   const response = await fetch(path, { headers, cache: 'no-store', credentials: 'omit' });
   if (!response.ok) {
-    let message = 'Téléchargement impossible.';
+    let message = translate('Téléchargement impossible.');
     try {
       const data = await response.json();
-      if (data && data.error && data.error.message) message = data.error.message;
+      if (data && data.error && data.error.message) message = fromEnglish(data.error.message);
     } catch (error) {
       /* ignore */
     }

@@ -8,7 +8,7 @@ L’interface est un client local de `fuck_data_brokers.py`. Elle ne possède ni
 python -m fdb_web --host 127.0.0.1 --port 8080
 ```
 
-Le serveur écoute sur `127.0.0.1` et affiche une URL de la forme :
+Le serveur écoute sur `127.0.0.1`. Les journaux de démarrage ne contiennent pas le jeton. Dans un autre terminal, exécutez `python -m fdb_web --print-token` avec le même compte, le même environnement et les mêmes paramètres de configuration. Ouvrez l’URL privée obtenue ou collez uniquement le jeton après `#t=` dans l’écran d’accès.
 
 ```text
 http://127.0.0.1:8080/#t=<jeton>
@@ -16,9 +16,9 @@ http://127.0.0.1:8080/#t=<jeton>
 
 Le fragment `#t=...` contient le jeton d’accès. Le frontend le place dans `localStorage` (repli `sessionStorage` si le navigateur le refuse), retire le fragment de l’URL, puis l’envoie dans l’en-tête `X-FDB-Token` à chaque appel API. Une fois l’URL ouverte, `http://127.0.0.1:8080/` suffit.
 
-Le jeton lui-même est persistant : il est lu dans `$FDB_HOME/ui_token`, créé au premier démarrage avec les droits `0600`, et réutilisé aux démarrages suivants. `FDB_UI_TOKEN` force une valeur, `FDB_UI_TOKEN_FILE` ou `--token-file` choisissent un autre fichier, et `--print-token` affiche l’URL courante sans lancer le serveur. Si le dossier n’est pas inscriptible, le jeton devient temporaire et le terminal l’indique ; l’écran d’accueil permet alors de coller le jeton à la main.
+Le jeton lui-même est persistant : il est lu dans `$FDB_HOME/ui_token`, créé au premier démarrage avec les droits `0600`, et réutilisé aux démarrages suivants. `FDB_UI_TOKEN` force une valeur, `FDB_UI_TOKEN_FILE` ou `--token-file` choisissent un autre fichier, et `--print-token` affiche l’URL courante sans lancer le serveur. Si le dossier n’est pas inscriptible, le jeton temporaire ne peut pas être récupéré par un autre processus. Corrigez les permissions ou configurez `FDB_UI_TOKEN`, puis redémarrez.
 
-L’interface est en anglais par défaut. Le bouton `FR` de la barre latérale passe en français ; le choix est conservé dans le stockage local du navigateur. Les lettres et textes juridiques générés restent en anglais, comme dans le CLI.
+L’interface est en anglais par défaut. Le bouton `FR` de l’écran d’accès ou de la barre latérale passe en français ; le choix est conservé dans le stockage local du navigateur. Les lettres et textes juridiques générés restent en anglais, comme dans le CLI.
 
 Options :
 
@@ -126,7 +126,7 @@ Toutes les mutations passent par `StateStore.mutate()`, qui recharge l’état d
 - L'application écoute sur `0.0.0.0:8080` dans le conteneur ; Compose publie `127.0.0.1:8080` par défaut. En direct, utilisez `--host 127.0.0.1` ou protégez l'accès réseau.
 - Le trafic est en HTTP non chiffré ; le jeton et les vérifications Host/Origin protègent l'accès applicatif, pas le réseau.
 - Vérification du `Host` et de l’`Origin`.
-- Jeton aléatoire par processus, comparaison à temps constant.
+- Jeton persistant par défaut, comparaison à temps constant.
 - CSP stricte : `default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`.
 - Aucun CORS, aucun CDN, aucune police ou image distante, aucune télémétrie.
 - Aucun endpoint d’upload, aucun champ de fichier, aucune pièce d’identité.

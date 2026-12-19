@@ -36,7 +36,7 @@ const EN = {
   "En cours…": "Working…",
   "Copié": "Copied",
   "Impossible de copier": "Could not copy",
-  "Sélectionner ": "Select ",
+  "Sélectionner": "Select",
 
   // Dashboard
   "Renseignez votre profil pour commencer.": "Set up your profile to begin.",
@@ -326,7 +326,6 @@ const EN = {
   "Boîte mail": "Mailbox",
   "Relances & plaintes": "Reminders & complaints",
   "Collez ce que le courtier a écrit. L’outil classe, répond et prépare l’escalade.": "Paste what the broker wrote. The tool classifies it, replies and prepares escalation.",
-  "Coller une réponse": "Paste a reply",
   "Aucun lien ne sera ouvert. Aucun document ne sera envoyé.": "No link will be opened. No document will be sent.",
   "Référence de la demande": "Request reference",
   "Détecter automatiquement la référence": "Detect the reference automatically",
@@ -340,7 +339,7 @@ const EN = {
   "N’envoyez jamais de pièce d’identité.": "Never send an identity document.",
   "Une deuxième réponse du même type déclenche la mise en demeure à 7 jours.": "A second reply of the same kind triggers the seven-day final notice.",
   "Classification": "Classification",
-  "Signification du CLI : ": "CLI meaning: ",
+  "Signification du CLI :": "CLI meaning:",
   "Enregistrer et générer la réponse": "Save and generate reply",
   "Cette action enregistre la réponse et prépare le suivi. Elle n’envoie aucun e-mail.": "This records the reply and prepares the follow-up. It sends no email.",
   "Enregistrer cette réponse ?": "Save this reply?",
@@ -382,7 +381,7 @@ const EN = {
   "Formulaire exigeant une pièce d’identité : plainte directe.": "Form demanding an identity document: complaint directly.",
   "Relances préparées": "Reminders prepared",
   "À faire manuellement": "To do manually",
-  "À joindre : ": "Include: ",
+  "À joindre :": "Include:",
   "Mode hors ligne : la liste livrée est utilisée et l'envoi SMTP est désactivé.": "Offline mode: the bundled list is used and SMTP sending is disabled.",
   "Les demandes sans adresse e-mail ne peuvent pas recevoir de relance ; vérifiez leur page de formulaire et la procédure de plainte.": "Requests without an email address cannot receive a reminder; check their form page and the complaint procedure.",
 
@@ -390,7 +389,7 @@ const EN = {
   "Tout est local. Aucun envoi vers un service tiers par l’interface.": "Everything is local. The interface sends nothing to a third-party service.",
   "Sauvegarder maintenant": "Back up now",
   "Exporter state.json": "Export state.json",
-  "Sauvegarde créée : ": "Backup created: ",
+  "Sauvegarde créée :": "Backup created:",
   "État local": "Local state",
   "Fichier": "File",
   "Dossier de sortie": "Output folder",
@@ -407,16 +406,14 @@ const EN = {
   "À partager avec le projet :": "To share with the project:",
   "Aucune règle apprise pour l’instant.": "No learned rules yet.",
   "Messagerie": "Mail",
-  "SMTP : ": "SMTP: ",
-  "IMAP : ": "IMAP: ",
+  "SMTP :": "SMTP:",
+  "IMAP :": "IMAP:",
   "non configuré": "not configured",
   "SMTP : non configuré": "SMTP: not configured",
   "IMAP : non configuré (phase 2)": "IMAP: not configured (phase 2)",
   "non configuré (phase 2)": "not configured (phase 2)",
   "Confidentialité": "Privacy",
   "Aucune télémétrie, aucun CDN, aucune police distante, aucun service d’analyse.": "No telemetry, no CDN, no remote fonts, no analytics.",
-  "L’interface écoute uniquement sur 127.0.0.1.": "The interface listens only on 127.0.0.1 by default.",
-  "Le jeton d’accès est propre à ce lancement.": "The access token is unique to this run.",
   "Les fichiers de sortie sont dans outbox, avec des permissions restrictives quand le système le permet.": "Output files are in outbox, with restrictive permissions where the system allows.",
   "Le seul réseau est celui que vous déclenchez : registre public, SMTP, ou un lien externe.": "The only network traffic is what you trigger: public registry, SMTP, IMAP, or an external link.",
   "Pour supprimer toutes vos données : arrêtez l’interface et supprimez le dossier indiqué ci-dessus. Aucune copie n’est conservée ailleurs par l’interface.": "To delete all your data: stop the interface and delete the folder shown above. The interface keeps no copy elsewhere.",
@@ -436,14 +433,12 @@ const EN = {
   "Aucune donnée détenue": "No data held",
   "Pièce d'identité refusée": "ID request refused",
   "État inconnu": "Unknown state",
-  "Suppression déclarée": "Deletion claimed",
   "Pièce d'identité demandée": "ID requested",
   "Formulaire exigé": "Form required",
   "Détails supplémentaires": "More details requested",
   "Nouvelle adresse": "New address",
   "Lien à vérifier": "Link to check",
   "Réponse illisible": "Unreadable reply",
-  "Expéditeur inconnu": "Unknown sender",
   "Registre de Californie": "California registry",
   "Registre de l'Oregon": "Oregon registry",
   "Registre du Texas": "Texas registry",
@@ -474,7 +469,6 @@ const EN = {
   "Nom complet": "Full name",
   "Autre e-mail": "Other email",
   "Ville / région / pays": "City / region / country",
-  "Renseignez votre profil pour commencer.": "Set up your profile to begin.",
   "Importez la liste des courtiers pour commencer.": "Import the broker list to begin.",
 
   // Meanings
@@ -492,16 +486,12 @@ const EN = {
   "Cette réponse vient d'une adresse qui n'est pas celle du courtier. Elle n'a pas été appliquée automatiquement.": "This reply comes from an address that is not the broker's. It was not applied automatically.",
 
   // Alerts and notes
-  "Renseignez votre profil pour commencer.": "Set up your profile to begin.",
-  "Importez la liste des courtiers pour commencer.": "Import the broker list to begin.",
-  "Mode hors ligne : la liste livrée est utilisée et l'envoi SMTP est désactivé.": "Offline mode: the bundled list is used and SMTP sending is disabled.",
   "Aucun state.json pour l'instant : le premier enregistrement le créera.": "No state.json yet: the first save will create it.",
   "Le profil n'est pas renseigné. Commencez par l'écran Profil.": "The profile is not set. Start with the Profile screen.",
   "state.json est lisible par d'autres utilisateurs locaux. Le CLI le remettra en 0600 au prochain enregistrement.": "state.json is readable by other local users. The CLI will reset it to 0600 on the next save.",
   "Une lettre envoyée n'est pas une suppression. « Suppression déclarée » signifie que le courtier l'affirme.": "A sent letter is not a deletion. “Deletion claimed” means the broker says so.",
-  "La boîte est ouverte en lecture seule. Les messages ne sont ni déplacés ni supprimés ; l'interface retient seulement les identifiants déjà lus.": "The mailbox is opened read-only. Messages are moved or deleted nowhere; the interface only remembers which IDs have been read.",
+  "La boîte est ouverte en lecture seule. Les messages ne sont ni déplacés ni supprimés ; l'interface retient seulement les identifiants déjà lus.": "The mailbox is opened read-only. Messages are neither moved nor deleted; the interface only remembers which IDs have been read.",
   "Vous remplissez le formulaire, vous faites le CAPTCHA et vous cliquez vous-même. L'outil ne contourne rien et ne reçoit aucun document.": "You fill in the form, complete the CAPTCHA and click submit yourself. The tool bypasses nothing and receives no document.",
-  "Les demandes sans adresse e-mail ne peuvent pas recevoir de relance ; vérifiez leur page de formulaire et la procédure de plainte.": "Requests without an email address cannot receive a reminder; check their form page and the complaint procedure.",
 
   // Common errors from the service
   "Renseignez d'abord votre profil.": "Set up your profile first.",
@@ -536,136 +526,20 @@ const EN = {
   "Le mode « tout supprimer » ne s'applique qu'à une plateforme nommée explicitement.": "“Delete everything” only applies to a platform named explicitly.",
   "Le mode « tout supprimer » ne s'applique pas aux formulaires.": "“Delete everything” does not apply to forms.",
   "Confirmez l'exclusion des courtiers.": "Confirm excluding the brokers.",
-  "Confirmez le marquage de toutes les lettres.": "Confirm marking all letters.",
+  "Confirmez le marquage de toutes les lettres.": "Confirm marking all letters as sent.",
   "Confirmez l'envoi des lettres.": "Confirm sending the letters.",
   "Confirmez le refus d'envoyer une pièce d'identité.": "Confirm refusing to send an identity document.",
   "Confirmez la lecture de votre boîte mail.": "Confirm reading your mailbox.",
   "Confirmez le retrait de ce suivi.": "Confirm removing this follow-up.",
   "Une erreur interne est survenue.": "An internal error occurred.",
-  "Le serveur local ne répond pas. Vérifiez que fdb_ui.py tourne toujours.": "The local server is not responding. Check that fdb_ui.py is still running.",
-  "Le serveur a redémarré ou le jeton n'est plus valide.": "The server restarted or the token is no longer valid.",
-  "Cette page n'a pas de jeton d'accès. Ouvrez l'URL complète affichée par le terminal.": "This page has no access token. Open the full URL printed by the terminal.",
-  "Le jeton d'accès n'est plus valide. Le serveur a peut-être redémarré.": "The access token is no longer valid. The server may have restarted.",
+  "Impossible d’importer la liste livrée.": "Could not import the bundled list.",
+  "Impossible de rafraîchir la liste.": "Could not refresh the list.",
   "Cette page n’a pas pu être chargée": "This page could not be loaded",
   "Le serveur local ne répond pas": "The local server is not responding",
-  "Vérifiez que python fdb_ui.py tourne toujours dans le terminal.": "Check that python fdb_ui.py is still running in the terminal."
-};
 
-const PATTERNS = [
-  [/^(\d+) relance\(s\) à préparer\.$/i, (m) => `${m[1]} reminder(s) to prepare.`],
-  [/^(\d+) formulaire\(s\) à remplir\.$/i, (m) => `${m[1]} form(s) to complete.`],
-  [/^(\d+) lettre\(s\)\/réponse\(s\) en file d'envoi\.$/i, (m) => `${m[1]} letter(s)/reply(ies) in the send queue.`],
-  [/^(\d+) demande\(s\) bloquée\(s\) par une exigence de pièce d'identité\.$/i, (m) => `${m[1]} request(s) blocked by an identity-document demand.`],
-  [/^(\d+) plainte\(s\) possible\(s\) auprès d'une autorité\.$/i, (m) => `${m[1]} possible complaint(s) to an authority.`],
-  [/^(\d+) demande\(s\) pointent vers un courtier absent de state\.json\.$/i, (m) => `${m[1]} request(s) point to a broker missing from state.json.`],
-  [/^(\d+) élément\(s\) de la file d'envoi pointent vers une demande absente\.$/i, (m) => `${m[1]} send-queue item(s) point to a missing request.`],
-  [/^(\d+) résultat\(s\) · page (\d+) \/ (\d+)$/i, (m) => `${m[1]} result(s) · page ${m[2]} / ${m[3]}`],
-  [/^(\d+) courtier\(s\) éligible\(s\)$/i, (m) => `${m[1]} eligible broker(s)`],
-  [/^(\d+) (lettre|lettres|formulaire|formulaires|demande|demandes|relance|relances|réponse|réponses|élément|éléments|message|messages|plainte|plaintes|sauvegarde|sauvegardes|suivi|suivis|règle|règles|brouillon|brouillons|nouveau courtier|nouveaux courtiers)$/i, (m) => {
-    const map = {
-      'lettre': 'letter', 'lettres': 'letters', 'formulaire': 'form', 'formulaires': 'forms',
-      'demande': 'request', 'demandes': 'requests', 'relance': 'reminder', 'relances': 'reminders',
-      'réponse': 'reply', 'réponses': 'replies', 'élément': 'item', 'éléments': 'items',
-      'message': 'message', 'messages': 'messages', 'plainte': 'complaint', 'plaintes': 'complaints',
-      'sauvegarde': 'backup', 'sauvegardes': 'backups', 'suivi': 'follow-up', 'suivis': 'follow-ups',
-      'règle': 'rule', 'règles': 'rules', 'brouillon': 'draft', 'brouillons': 'drafts',
-      'nouveau courtier': 'new broker', 'nouveaux courtiers': 'new brokers',
-    };
-    return `${m[1]} ${map[m[2].toLowerCase()] || m[2]}`;
-  }],
-  [/^Délai : (.+)$/i, (m) => `Deadline: ${m[1]}`],
-  [/^Autorité : (.+)$/i, (m) => `Authority: ${m[1]}`],
-  [/^Sujet : (.+)$/i, (m) => `Subject: ${m[1]}`],
-  [/^Demande : (.+)$/i, (m) => `Request: ${m[1]}`],
-  [/^Formulaire demandé : (.+)$/i, (m) => `Requested form: ${m[1]}`],
-  [/^État de la demande : (.+)$/i, (m) => `Request state: ${m[1]}`],
-  [/^Signification du CLI : (.+)$/i, (m) => `CLI meaning: ${m[1]}`],
-  [/^Adresse utilisée : (.+)$/i, (m) => `Address used: ${m[1]}`],
-  [/^Mise en demeure : échéance le (.+)$/i, (m) => `Final notice: due on ${m[1]}`],
-  [/^Sauvegarde créée : (.+)$/i, (m) => `Backup created: ${m[1]}`],
-  [/^Courtier ajouté : (.+)$/i, (m) => `Broker added: ${m[1]}`],
-  [/^Routine terminée : (.+)$/i, (m) => `Routine complete: ${m[1]}`],
-  [/^(\d+) (?:lettre|lettres) générée\(s\)\.$/i, (m) => `${m[1]} letter(s) generated.`],
-  [/^(\d+) (?:message|messages) traité\(s\)\.$/i, (m) => `${m[1]} message(s) processed.`],
-  [/^(\d+) (?:formulaire|formulaires) préparé\(s\)\.$/i, (m) => `${m[1]} form(s) prepared.`],
-  [/^(\d+) (?:nouveau|nouveaux) courtier\(s\) ajouté\(s\)\.$/i, (m) => `${m[1]} new broker(s) added.`],
-  [/^(\d+) (?:message|messages) parti\(s\), (\d+) (?:élément|éléments) restant\(s\)\.$/i, (m) => `${m[1]} message(s) sent, ${m[2]} item(s) remaining.`],
-  [/^Sélectionner (.+)$/i, (m) => `Select ${m[1]}`],
-  [/^Aucune demande avec la référence (.+)\.$/i, (m) => `No request with reference ${m[1]}.`],
-  [/^Aucune demande ne correspond à cette référence\.$/i, () => 'No request matches that reference.'],
-  [/^Limité : (.+)$/i, (m) => `Limited: ${m[1]}`],
-  [/^Serveur : (.+)$/i, (m) => `Server: ${m[1]}`],
-  [/^SMTP : (.+)$/i, (m) => `SMTP: ${m[1]}`],
-  [/^IMAP : (.+)$/i, (m) => `IMAP: ${m[1]}`],
-  [/^Sauvegardes?$/i, (m) => 'Backups'],
-  [/^(\d+) état \/ (\d+) livrées$/i, (m) => `${m[1]} state / ${m[2]} bundled`],
-  [/^(\d+) (?:élément|éléments) au total$/i, (m) => `${m[1]} total item(s)`],
-  [/^(\d+) (?:message|messages) traité\(s\), (\d+) (?:réponse|réponses) préparée\(s\)\.$/i, (m) => `${m[1]} message(s) processed, ${m[2]} reply(ies) prepared.`],
-];
-
-let language = 'en';
-let observer = null;
-
-function normalize(text) {
-  return String(text || '').replace(/’/g, "'").replace(/\s+/g, ' ').trim();
-}
-
-Object.assign(EN, {
-  "Générer": "Generate",
-  "prêts pour une lettre": "ready for a letter",
-  "Lettres générées": "Letters generated",
-  "réponse du courtier": "broker reply",
-  "à remplir vous-même": "to complete yourself",
-  "Suppressions déclarées": "Deletion claimed",
-  "non vérifiées": "unverified",
-  "jamais contactées par défaut": "never contacted by default",
-  "Le minimum légal, stocké uniquement dans state.json.": "The legal minimum, stored only in state.json.",
-  "Créer votre profil": "Create your profile",
-  "Le minimum nécessaire pour qu’un courtier vous retrouve.": "The minimum a broker needs to find you.",
-  "Nom légal complet": "Full legal name",
-  "Prénom et nom, comme sur vos papiers. Au moins deux mots.": "First and last name, as on your documents. At least two words.",
-  "Les courtiers répondent ici ; les lettres partent de cette adresse.": "Brokers reply here; letters are sent from this address.",
-  "Une adresse que les courtiers peuvent déjà détenir.": "An address brokers may already hold.",
-  "Région / État / Province": "Region / State / Province",
-  "Recherchez, excluez, puis générez les lettres par lots.": "Search, exclude, then generate letters in batches.",
-  "Importer / rafraîchir": "Import / refresh",
-  "Les plateformes ne sont jamais contactées par défaut. Une lettre à une plateforme laisse votre compte intact, sauf si vous cochez explicitement « tout supprimer ».": "Platforms are never contacted by default. A letter to a platform leaves your account intact unless you explicitly choose “delete everything”.",
-  "Aucun résultat pour ces filtres.": "No results for these filters.",
-  "Chaque lettre, chaque réponse et chaque échéance.": "Every letter, every reply and every deadline.",
-  "Clôturées": "Closed",
-  "Générez des lettres ou changez les filtres.": "Generate letters or change filters.",
-  "Les réponses et relances partent d'abord, puis les lettres initiales.": "Replies and reminders go first, then initial letters.",
-  "Rafraîchir": "Refresh",
-  "Rien à envoyer": "Nothing to send",
-  "Vous remplissez le formulaire, vous faites le CAPTCHA, vous cliquez vous-même.": "You fill in the form, complete the CAPTCHA and click submit yourself.",
-  "Générer les formulaires": "Generate forms",
-  "Si un formulaire exige une photo de pièce d'identité, fermez l'onglet et utilisez « Le formulaire exige une pièce d'identité ». Aucun document ne doit être envoyé.": "If a form demands a photo of an identity document, close the tab and use “The form requires an identity document”. No document should be sent.",
-  "Générez les formulaires pour les courtiers sans adresse e-mail.": "Generate forms for brokers without an email address.",
-  "Réponses & escalade": "Replies & escalation",
-  "Collez ce que le courtier a écrit, lisez votre boîte, ou préparez l’escalade.": "Paste what the broker wrote, read your mailbox, or prepare escalation.",
-  "Analyser une réponse": "Analyze a reply",
-  "Boîte mail": "Mailbox",
-  "Coller une réponse": "Paste a reply",
-  "Aucun lien ne sera ouvert. Aucun document ne sera envoyé.": "No link will be opened. No document will be sent.",
-  "Référence de la demande": "Request reference",
-  "Détecter automatiquement la référence": "Detect the reference automatically",
-  "Lire les réponses dans ma boîte": "Read replies from my mailbox",
-  "L'interface ouvre la boîte en lecture seule, cherche les références de vos demandes et ne supprime rien. Le mot de passe n'est jamais enregistré.": "The interface opens the mailbox read-only, searches for your request references and deletes nothing. The password is never stored.",
-  "Aucun serveur IMAP connu. Relancez l'interface avec --imap-host, ou utilisez l'onglet Analyser une réponse.": "No IMAP server known. Restart the interface with --imap-host, or use the Analyze a reply tab.",
-  "Mode hors ligne : la lecture IMAP est désactivée. Utilisez le collage de réponse.": "Offline mode: IMAP reading is disabled. Use paste a reply.",
-  "Paramètres": "Settings",
-  "État local": "Local state",
-  "Présent": "Present",
-  "Les sauvegardes sont des copies locales de state.json dans outbox/backups. Pour restaurer, arrêtez l’interface et copiez le fichier choisi vers state.json.": "Backups are local copies of state.json in outbox/backups. To restore, stop the interface and copy the chosen file to state.json.",
   "Entrées": "Entries",
-  "Règles apprises": "Learned rules",
-  "Les règles de state.json sont à vous. Les règles livrées viennent de learned.json et ne sont pas modifiées par l’interface.": "Rules in state.json are yours. Bundled rules come from learned.json and are not changed by the interface.",
-  "La boîte est ouverte en lecture seule. Les messages ne sont ni déplacés ni supprimés ; l'interface retient seulement les identifiants déjà lus.": "The mailbox is opened read-only. Messages are neither moved nor deleted; the interface only remembers which IDs have been read.",
-});
 
-Object.assign(EN, {
   "Demande": "Request",
-  "Pas encore créé": "Not created yet",
   "Automatique": "Automatic",
   "Téléchargé à la main": "Downloaded manually",
   "Page officielle": "Official page",
@@ -676,24 +550,9 @@ Object.assign(EN, {
   "Votre demande de formulaire, la date de soumission, une capture de la page de confirmation et toute réponse du courtier.": "Your form request, the submission date, a screenshot of the confirmation page and any reply from the broker.",
   "Erreur inconnue": "Unknown error",
   "Réponse illisible du serveur local.": "Unreadable response from the local server.",
-  "Le serveur local ne répond pas. Vérifiez que fdb_ui.py tourne toujours.": "The local server is not responding. Check that fdb_ui.py is still running.",
   "Téléchargement impossible.": "Download failed.",
-  "Le jeton d'accès n'est plus valide. Le serveur a peut-être redémarré.": "The access token is no longer valid. The server may have restarted.",
-  "Cette page n'a pas de jeton d'accès. Ouvrez l'URL complète affichée par le terminal.": "This page has no access token. Open the full URL printed by the terminal.",
-  "Cette page n’a pas pu être chargée": "This page could not be loaded",
-  "Le serveur local ne répond pas": "The local server is not responding",
-  "Vérifiez que python fdb_ui.py tourne toujours dans le terminal.": "Check that python fdb_ui.py is still running in the terminal.",
-  "Le jeton d’accès est propre à ce lancement.": "The access token is unique to this run.",
-  "Les messages restent dans votre boîte ; l’interface retient seulement les identifiants déjà lus.": "Messages stay in your mailbox; the interface only remembers which IDs have been read.",
-  "Les demandes sans adresse e-mail ne peuvent pas recevoir de relance ; vérifiez leur page de formulaire et la procédure de plainte.": "Requests without an email address cannot receive a reminder; check their form page and the complaint procedure.",
-  "À joindre : ": "Include: ",
-  "À faire manuellement": "To do manually",
-});
 
-Object.assign(EN, {
   "Enregistrement…": "Saving…",
-  "Jeton d'accès invalide. Utilisez l'URL affichée dans le terminal.": "Invalid access token. Use the URL printed in the terminal.",
-  "Hôte non autorisé. Utilisez 127.0.0.1 ou localhost.": "Host not allowed. Use 127.0.0.1 or localhost.",
   "Origine non autorisée.": "Origin not allowed.",
   "Méthode non autorisée.": "Method not allowed.",
   "Route introuvable.": "Route not found.",
@@ -705,21 +564,14 @@ Object.assign(EN, {
   "Le corps doit être du JSON.": "The body must be JSON.",
   "Le corps JSON doit être un objet.": "The JSON body must be an object.",
   "L'URL d'accès n'est pas valide.": "The access URL is not valid.",
-  "Le jeton d'accès est affiché dans le terminal, dans l'URL qui contient #t=… Relancez python fdb_ui.py si nécessaire.": "The access token is printed in the terminal, in the URL containing #t=… Restart python fdb_ui.py if needed.",
-  "Le serveur a redémarré ou le jeton n'est plus valide.": "The server restarted or the token is no longer valid.",
-  "Le jeton d'accès n'est plus valide. Le serveur a peut-être redémarré.": "The access token is no longer valid. The server may have restarted.",
-});
 
-Object.assign(EN, {
   "Routine planifiée": "Scheduled routine",
   "Désactivée.": "Disabled.",
-  "Toutes les ": "Every ",
-  " secondes, jusqu’à ": " seconds, up to ",
-  " lettres. Aucun envoi.": " letters. No sending.",
+  "Toutes les": "Every",
+  "secondes, jusqu’à": "seconds, up to",
+  "lettres. Aucun envoi.": "letters. No sending.",
   "La routine rafraîchit la liste, écrit les prochaines lettres, prépare les formulaires et les relances, et régénère les pages CLI. Elle n’envoie aucun e-mail.": "The routine refreshes the list, writes the next letters, prepares forms and reminders, and rebuilds the CLI pages. It sends no email.",
-});
 
-Object.assign(EN, {
   "Réinitialiser": "Reset",
   "Port SMTP": "SMTP port",
   "Utilisateur SMTP": "SMTP user",
@@ -731,10 +583,8 @@ Object.assign(EN, {
   "détecté automatiquement": "auto-detected",
   "Mode hors ligne : l’envoi SMTP et la lecture IMAP sont désactivés.": "Offline mode: SMTP sending and IMAP reading are disabled.",
   "Lecture seule : les réglages ne peuvent pas être modifiés.": "Read-only: settings cannot be changed.",
-});
 
-// Complete UI messages, including modal and API feedback.
-Object.assign(EN, {
+  // Complete UI messages, including modal and API feedback.
   "Voir": "View",
   "Importer la liste": "Import list",
   "Rechercher un courtier": "Search for a broker",
@@ -793,11 +643,7 @@ Object.assign(EN, {
   "Réglages supprimés : retour à la détection automatique et aux variables d’environnement.": "Settings cleared: automatic detection and environment variables restored.",
   "Jeton d'accès": "Access token",
   "Ce jeton n'est pas valide.": "This token is invalid.",
-  "Le jeton reste le même après un redémarrage : il est enregistré dans le dossier de données et le navigateur le conserve. Copiez-le depuis les logs du conteneur, ou ouvrez l'URL complète avec #t=…": "The token stays the same after restart: it is saved in the data directory and remembered by the browser. Copy it from the service logs, or open the full URL containing #t=…",
   "Vérifiez que le conteneur ou python -m fdb_web tourne toujours.": "Check that the container or python -m fdb_web is still running.",
-  "Le jeton n'est plus valide. Collez le jeton courant ou ouvrez l'URL avec #t=…": "The token is no longer valid. Paste the current token or open the URL containing #t=…",
-  "Cette page n'a pas encore de jeton. Ouvrez l'URL complète avec #t=… ou collez le jeton ci-dessous.": "This page does not yet have a token. Open the full URL containing #t=… or paste the token below.",
-  "Le jeton d'accès n'est pas valide. Collez le jeton courant ou ouvrez l'URL avec #t=…": "The access token is invalid. Paste the current token or open the URL containing #t=…",
   "Le fichier d'état n'est pas un objet JSON valide.": "The state file is not a valid JSON object.",
   "Le profil dans state.json est invalide.": "The profile in state.json is invalid.",
   "La liste des courtiers dans state.json est invalide.": "The broker list in state.json is invalid.",
@@ -817,32 +663,192 @@ Object.assign(EN, {
   "L'échéance de 7 jours court à partir de la rédaction de la mise en demeure, pas de son envoi.": "The seven-day deadline starts when the final notice is drafted, not when it is sent.",
   "Fournisseur IMAP inconnu. Renseignez l'adresse du serveur IMAP dans les paramètres de lancement.": "Unknown IMAP provider. Enter the IMAP server address in the startup settings.",
   "Mode hors ligne : la liste livrée a été utilisée.": "Offline mode: the bundled list was used.",
-  "Hôte non autorisé.": "Host not allowed."
-});
+  "Hôte non autorisé.": "Host not allowed.",
+  "Hôte non autorisé. Utilisez 127.0.0.1 ou localhost.": "Host not allowed. Use 127.0.0.1 or localhost.",
 
-const EN_BY_NORMALIZED = {};
-for (const [key, value] of Object.entries(EN)) EN_BY_NORMALIZED[normalize(key)] = value;
+  // Authentication, API feedback and dynamic view labels
+  "Adresse à vérifier": "Address needs review",
+  "en premier, puis jusqu’à": "first, then up to",
+  "parti(s),": "sent,",
+  "restant(s).": "remaining.",
+  "préparé(s).": "prepared.",
+  "(formulaire)": "(form)",
+  "générée(s).": "generated.",
+  "Routine terminée :": "Routine complete:",
+  "ajouté(s).": "added.",
+  "traité(s).": "processed.",
+  "Serveur :": "Server:",
+  "· compte :": "· account:",
+  "traité(s),": "processed,",
+  "préparée(s).": "prepared.",
+  "ne peut pas recevoir de relance. Utilisez la page du formulaire et la procédure de plainte.": "cannot receive reminders. Use the form page and complaint procedure.",
+  "Enregistré dans": "Saved in",
+  "(droits 0600) et utilisé aussi par le CLI et le serveur MCP. Le mot de passe d’application n’est jamais enregistré : il est demandé à chaque envoi, ou lu dans FDB_SMTP_PASS.": "(permissions 0600), also used by the CLI and MCP server. The app password is never saved: it is requested for each send or read from FDB_SMTP_PASS.",
+  "L'interface est en lecture seule.": "The interface is read-only.",
+  "Serveur de messagerie invalide.": "Invalid mail server.",
+  "Utilisateur SMTP invalide.": "Invalid SMTP user.",
+  "Corps de requête sans Content-Length.": "Missing Content-Length header.",
+  "Content-Length invalide.": "Invalid Content-Length header.",
+  "Erreur HTTP.": "HTTP error.",
+  "Interface locale pour f*ck_data_brokers. Tout reste sur cet ordinateur.": "Local interface for f*ck_data_brokers. Everything stays on this computer.",
+  "f*ck_data_brokers — interface locale": "f*ck_data_brokers — local interface",
+  "Saisissez votre jeton d’accès pour continuer.": "Enter your access token to continue.",
+  "Le jeton n’est plus valide. Saisissez le jeton actuel.": "The access token is no longer valid. Enter the current token.",
+  "Jeton d’accès invalide.": "Invalid access token.",
+  "Utiliser ce jeton": "Use this token",
+  "Pour obtenir l’URL privée de fdb_web, exécutez la commande avec le compte et la configuration du serveur.": "To get your private fdb_web URL, run this command as the service user with the same settings as the server.",
+  "Avec fdb_ui.py, ouvrez l’URL privée du fichier indiqué au démarrage.": "For fdb_ui.py, open the private URL in the file named at startup.",
+  "Avec Docker Compose, cette commande utilise le port publié (FDB_UI_PORT) ou l’URL publique configurée.": "With Docker Compose, this command uses the published port (FDB_UI_PORT) or the configured public URL.",
+  "Ouvrez l’URL complète ou collez uniquement le jeton après #t=. Gardez cette URL privée.": "Open the full URL or paste just the token after #t=. Keep the URL private.",
+  "Gardez le jeton d’accès privé. Par défaut, fdb_web le conserve entre les redémarrages.": "Keep your access token private. By default, fdb_web reuses it across restarts.",
+  "Par défaut, le port publié par Docker Compose est limité à 127.0.0.1.": "By default, Docker Compose publishes the port on 127.0.0.1 only.",
+  "Impossible de joindre le serveur local.": "Could not reach the local server.",
+  "Erreur": "Error",
+  "Erreur locale": "Local error",
+  "aucune": "none",
+  "inconnu": "unknown",
+  "Plateforme": "Platform",
+  "Manuel": "Manual",
+  "Retirer ce suivi ?": "Remove this follow-up?",
+  "Délai :": "Deadline:",
+  "Autorité :": "Authority:",
+  "Échéance :": "Due:",
+  "Demande :": "Request:",
+  "État de la demande :": "Request state:",
+  "Formulaire demandé :": "Requested form:",
+  "Effectif :": "Effective:",
+  "https://exemple.com": "https://example.com",
+  "vous@example.com": "you@example.com",
+  "de retard": "late",
+  "aujourd'hui": "today",
+  "dans": "in",
+};
+
+const PATTERNS = [
+  [/^(\d+) relance\(s\) à préparer\.$/i, (m) => `${plural(Number(m[1]), 'relance')} to prepare.`],
+  [/^(\d+) formulaire\(s\) à remplir\.$/i, (m) => `${plural(Number(m[1]), 'formulaire')} to complete.`],
+  [/^(\d+) lettre\(s\)\/réponse\(s\) en file d'envoi\.$/i, (m) => `${plural(Number(m[1]), 'message')} in the send queue.`],
+  [/^(\d+) demande\(s\) bloquée\(s\) par une exigence de pièce d'identité\.$/i, (m) => `${plural(Number(m[1]), 'demande')} blocked by an ID requirement.`],
+  [/^(\d+) plainte\(s\) possible\(s\) auprès d'une autorité\.$/i, (m) => `${plural(Number(m[1]), 'plainte possible')} to an authority.`],
+  [/^(\d+) demande\(s\) pointent vers un courtier absent de state\.json\.$/i, (m) => `${plural(Number(m[1]), 'demande')} with a missing broker in state.json.`],
+  [/^(\d+) élément\(s\) de la file d'envoi pointent vers une demande absente\.$/i, (m) => `${plural(Number(m[1]), 'élément')} in the send queue with a missing request.`],
+  [/^(\d+) résultat\(s\) · page (\d+) \/ (\d+)$/i, (m) => `${plural(Number(m[1]), 'résultat')} · page ${m[2]} / ${m[3]}`],
+  [/^(\d+) courtier\(s\) éligible\(s\)$/i, (m) => `${plural(Number(m[1]), 'courtier éligible')}`],
+  [/^(\d+) (lettres?|formulaires?|demandes?|relances?|réponses?|éléments?|messages?|plaintes?|sauvegardes?|suivis?|règles?|brouillons?|nouveaux? courtiers?)$/i,
+    (m) => plural(Number(m[1]), m[2].toLowerCase().replace(/s$/, '').replace('nouveaux', 'nouveau'))],
+  [/^Délai : (.+)$/i, (m) => `Deadline: ${m[1]}`],
+  [/^Autorité : (.+)$/i, (m) => `Authority: ${translate(m[1])}`],
+  [/^Sujet : (.+)$/i, (m) => `Subject: ${m[1]}`],
+  [/^Demande : (.+)$/i, (m) => `Request: ${m[1]}`],
+  [/^Formulaire demandé : (.+)$/i, (m) => `Requested form: ${m[1]}`],
+  [/^État de la demande : (.+)$/i, (m) => `Request state: ${translate(m[1])}`],
+  [/^Signification du CLI : (.+)$/i, (m) => `CLI meaning: ${m[1]}`],
+  [/^Adresse utilisée : (.+)$/i, (m) => `Address used: ${m[1]}`],
+  [/^Mise en demeure : échéance le (.+)$/i, (m) => `Final notice: due on ${m[1]}`],
+  [/^Sauvegarde créée : (.+)$/i, (m) => `Backup created: ${m[1]}`],
+  [/^Courtier ajouté : (.+)$/i, (m) => `Broker added: ${m[1]}`],
+  [/^Routine terminée : (.+)$/i, (m) => `Routine complete: ${m[1]}`],
+  [/^(\d+) (?:lettre|lettres) générée\(s\)\.$/i, (m) => `${plural(Number(m[1]), 'lettre')} generated.`],
+  [/^(\d+) (?:message|messages) traité\(s\)\.$/i, (m) => `${plural(Number(m[1]), 'message')} processed.`],
+  [/^(\d+) (?:formulaire|formulaires) préparé\(s\)\.$/i, (m) => `${plural(Number(m[1]), 'formulaire')} prepared.`],
+  [/^(\d+) (?:nouveau|nouveaux) courtier\(s\) ajouté\(s\)\.$/i, (m) => `${plural(Number(m[1]), 'nouveau courtier')} added.`],
+  [/^(\d+) (?:message|messages) parti\(s\), (\d+) (?:élément|éléments) restant\(s\)\.$/i, (m) => `${plural(Number(m[1]), 'message')} sent, ${plural(Number(m[2]), 'élément')} remaining.`],
+  [/^Sélectionner (.+)$/i, (m) => `Select ${m[1]}`],
+  [/^Aucune demande avec la référence (.+)\.$/i, (m) => `No request with reference ${m[1]}.`],
+  [/^Aucune demande ne correspond à cette référence\.$/i, () => 'No request matches that reference.'],
+  [/^Limité : (.+)$/i, (m) => `Limited: ${m[1]}`],
+  [/^Serveur : (.+)$/i, (m) => `Server: ${m[1]}`],
+  [/^SMTP : (.+)$/i, (m) => `SMTP: ${m[1]}`],
+  [/^IMAP : (.+)$/i, (m) => `IMAP: ${m[1]}`],
+  [/^Sauvegardes?$/i, (m) => 'Backups'],
+  [/^(\d+) état \/ (\d+) livrées$/i, (m) => `${m[1]} state / ${m[2]} bundled`],
+  [/^(\d+) (?:élément|éléments) au total$/i, (m) => `${plural(Number(m[1]), 'élément au total')}`],
+  [/^(\d+) (?:message|messages) traité\(s\), (\d+) (?:réponse|réponses) préparée\(s\)\.$/i, (m) => `${plural(Number(m[1]), 'message')} processed, ${plural(Number(m[2]), 'réponse')} prepared.`],
+];
+
+let language = 'en';
+let observer = null;
+
+function normalize(text) {
+  return String(text || '').replace(/’/g, "'").replace(/\s+/g, ' ').trim();
+}
+
+const EN_NOUNS = {
+  courtier: ['broker', 'brokers'], plateforme: ['platform', 'platforms'],
+  lettre: ['letter', 'letters'], formulaire: ['form', 'forms'],
+  demande: ['request', 'requests'], relance: ['reminder', 'reminders'],
+  élément: ['item', 'items'], message: ['message', 'messages'],
+  plainte: ['complaint', 'complaints'], sauvegarde: ['backup', 'backups'],
+  suivi: ['follow-up', 'follow-ups'], règle: ['rule', 'rules'],
+  brouillon: ['draft', 'drafts'], réponse: ['reply', 'replies'],
+  résultat: ['result', 'results'], jour: ['day', 'days'],
+  'brouillon e-mail': ['email draft', 'email drafts'],
+  'courtier éligible': ['eligible broker', 'eligible brokers'],
+  'demande en retard': ['overdue request', 'overdue requests'],
+  'demande sans e-mail': ['request without email', 'requests without email'],
+  'lettre initiale': ['initial letter', 'initial letters'],
+  'plainte possible': ['possible complaint', 'possible complaints'],
+  'nouveau courtier': ['new broker', 'new brokers'],
+  'réponse/relance': ['reply/reminder', 'replies/reminders'],
+  'élément au total': ['total item', 'total items'],
+};
+
+export function plural(count, singular, pluralForm = null) {
+  if (language === 'en') {
+    const nouns = EN_NOUNS[singular];
+    if (nouns) return count + ' ' + (count === 1 ? nouns[0] : nouns[1]);
+    return count + ' ' + singular + (count === 1 ? '' : 's');
+  }
+  return count + ' ' + (count === 1 ? singular : (pluralForm || singular + 's'));
+}
+
+// The static HTML and API errors start in English. Reuse the same catalog
+// for those sources without reverse-translating arbitrary user content.
+const EN_BY_NORMALIZED = new Map();
+const FR = new Map();
+for (const [key, value] of Object.entries(EN)) {
+  EN_BY_NORMALIZED.set(normalize(key), value);
+  FR.set(value, key);
+}
+
+export function fromEnglish(text) {
+  if (language !== 'fr' || typeof text !== 'string') return text;
+  return FR.get(text) || text
+    .replace(/^No request with reference (.+)\.$/, 'Aucune demande avec la référence $1.')
+    .replace(/^What it meant must be one of: /, 'Choisissez une interprétation parmi les suivantes : ');
+}
 
 export function getLanguage() {
   return language;
 }
 
 export function setLanguage(next) {
-  language = next === 'en' ? 'en' : 'fr';
-  try { localStorage.setItem(STORAGE_KEY, language); } catch (error) { /* ignore */ }
-  document.documentElement.lang = language;
-  if (language === 'en') applyLanguage(document.body);
-  return language;
+  language = next === 'fr' ? 'fr' : 'en';
+  let persisted = false;
+  try {
+    localStorage.setItem(STORAGE_KEY, language);
+    persisted = localStorage.getItem(STORAGE_KEY) === language;
+  } catch (error) { /* keep the in-memory choice */ }
+  if (!persisted) localizeDocument();
+  return persisted;
 }
 
 export function initI18n() {
   let saved = '';
   try { saved = localStorage.getItem(STORAGE_KEY) || ''; } catch (error) { saved = ''; }
   language = saved === 'fr' ? 'fr' : 'en';
-  document.documentElement.lang = language;
-  if (language === 'en') applyLanguage(document.body);
-  startObserver();
+  localizeDocument();
   return language;
+}
+
+function localizeDocument() {
+  document.documentElement.lang = language;
+  const localize = language === 'fr' ? fromEnglish : translate;
+  translateNode(document.body, localize);
+  if (document.title) document.title = localize(document.title);
+  const description = document.querySelector?.('meta[name="description"]');
+  if (description) description.content = localize(description.content);
+  startObserver();
 }
 
 export function translate(text) {
@@ -853,7 +859,7 @@ export function translate(text) {
   const lead = match[1];
   const core = match[2];
   if (!core) return text;
-  const exact = EN[core] || EN_BY_NORMALIZED[normalize(core)];
+  const exact = EN_BY_NORMALIZED.get(normalize(core));
   if (exact) return lead + exact + match[3];
   for (const [pattern, replacer] of PATTERNS) {
     const found = core.match(pattern);
@@ -862,31 +868,31 @@ export function translate(text) {
   return text;
 }
 
-function translateAttributes(node) {
+function translateAttributes(node, localize = translate) {
   if (!node || node.nodeType !== 1) return;
   for (const name of ['placeholder', 'title', 'aria-label']) {
     const value = node.getAttribute ? node.getAttribute(name) : null;
     if (!value) continue;
-    const translated = translate(value);
+    const translated = localize(value);
     if (translated !== value) node.setAttribute(name, translated);
   }
 }
 
-function translateNode(node) {
+function translateNode(node, localize = translate) {
   if (!node) return;
   if (node.nodeType === 3) {
-    const translated = translate(node.nodeValue);
+    const translated = localize(node.nodeValue);
     if (translated !== node.nodeValue) node.nodeValue = translated;
     return;
   }
   if (node.nodeType === 11) {
-    for (const child of Array.from(node.childNodes || [])) translateNode(child);
+    for (const child of Array.from(node.childNodes || [])) translateNode(child, localize);
     return;
   }
   if (node.nodeType !== 1) return;
-  translateAttributes(node);
+  translateAttributes(node, localize);
   if (['PRE', 'CODE', 'TEXTAREA', 'SCRIPT', 'STYLE'].includes(node.tagName)) return;
-  for (const child of Array.from(node.childNodes || [])) translateNode(child);
+  for (const child of Array.from(node.childNodes || [])) translateNode(child, localize);
 }
 
 export function applyLanguage(root = document.body) {

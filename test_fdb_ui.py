@@ -5,7 +5,9 @@ Run with:  python -m unittest -v test_fdb_ui
 Everything uses temporary folders, made-up brokers and mocked mail servers.
 Nothing is sent and nothing is downloaded.
 """
+import contextlib
 import http.client
+import io
 import json
 import logging
 import os
@@ -291,6 +293,14 @@ class ServiceCase(unittest.TestCase):
         self.assertGreaterEqual(self.service.dashboard()['stats']['complaints_ready'], 1)
         self.assertEqual(chased['counts']['reminders'], 0)
 
+    def test_routine_notes_omit_exception_details(self):
+        self.person()
+        with mock.patch.object(self.service, '_import_bundled', side_effect=OSError('private test path')):
+            self.assertEqual(self.service.routine({})['notes'], ['Could not import the bundled list.'])
+        self.service.offline = False
+        with mock.patch.object(fdb, 'load_brokers', side_effect=OSError('private test path')):
+            self.assertEqual(self.service.routine({})['notes'], ['Could not refresh the list.'])
+
     def test_backup_is_local_and_state_root_stays_clean(self):
         self.person()
         result = self.service.state_backup()
@@ -390,7 +400,9 @@ class HttpCase(unittest.TestCase):
 
     def test_token_host_origin_and_path_traversal(self):
         self.assertEqual(self.request('GET', '/', token=False)[0], 200)
-        self.assertEqual(self.request('GET', '/api/meta', token=False)[0], 401)
+        status, problem = self.request('GET', '/api/meta', token=False)
+        self.assertEqual(status, 401)
+        self.assertEqual(json.loads(problem)['error']['message'], 'Invalid access token.')
         self.assertEqual(self.request('GET', '/api/meta')[0], 200)
         self.assertEqual(self.request('GET', '/api/meta', headers={'Host': 'evil.example'})[0], 421)
         self.assertEqual(self.request('POST', '/api/replies/classify', {'text': 'x'}, headers={'Origin': 'http://evil.example'})[0], 403)
@@ -399,6 +411,23 @@ class HttpCase(unittest.TestCase):
         status, data = self.request('GET', '/static/js/i18n.js', token=False)
         self.assertEqual(status, 200)
         self.assertIn(b'Dashboard', data)
+
+    def test_service_errors_are_sanitised(self):
+        with mock.patch.object(fdb, 'BUNDLED_LIST') as path:
+            path.read_text.side_effect = OSError('private test path')
+            status, data = self.request('POST', '/api/brokers/import', {'mode': 'bundled'})
+        self.assertEqual(status, 500)
+        self.assertEqual(json.loads(data)['error'], {
+            'code': 'bundled_list_missing', 'message': 'An internal error occurred.',
+            'detail': None, 'field': None,
+        })
+        problem = fdb_ui_service.UiError('private message', 'example', 503, 'private detail', 'private field')
+        with mock.patch.object(self.service, 'dashboard', side_effect=problem):
+            status, data = self.request('GET', '/api/dashboard')
+        self.assertEqual(status, 503)
+        self.assertEqual(json.loads(data)['error'], {
+            'code': 'example', 'message': 'An internal error occurred.', 'detail': None, 'field': None,
+        })
 
     def test_profile_import_generate_and_dashboard_over_http(self):
         status, data = self.request('POST', '/api/brokers/import', {'mode': 'bundled'})
@@ -512,7 +541,38 @@ class SmtpCase(unittest.TestCase):
         self.assertEqual(fdb.load()['requests'][next(iter(fdb.load()['requests']))]['state'], 'sent')
 
 
+class StartupCase(unittest.TestCase):
+    def test_legacy_private_url_is_available_only_during_run(self):
+        output = io.StringIO()
+        server = mock.Mock(server_address=('127.0.0.1', 8765), token='synthetic-token')
+        paths = []
+
+        def check_access():
+            line = next(line for line in output.getvalue().splitlines() if 'private URL in ' in line)
+            path = Path(line.split('private URL in ')[1].split(' until shutdown')[0])
+            paths.append(path)
+            self.assertEqual(path.read_text().strip(), 'http://127.0.0.1:8765/#t=synthetic-token')
+            self.assertEqual(path.stat().st_mode & 0o077, 0)
+
+        server.serve_forever.side_effect = check_access
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {'FDB_HOME': home}), \
+                mock.patch.object(fdb_ui, 'make_server', return_value=server), \
+                mock.patch.object(fdb_ui.signal, 'signal'), contextlib.redirect_stdout(output):
+            self.assertEqual(fdb_ui.main(['--no-browser', '--offline', '--auto-interval', '0']), 0)
+        self.assertFalse(paths[0].exists())
+        self.assertNotIn(server.token, output.getvalue())
+        self.assertIn('offline', output.getvalue())
+
+
 class StaticCase(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('node'), 'node is not installed')
+    def test_authentication_and_dynamic_translations(self):
+        result = subprocess.run(
+            ['node', 'test_localisation.mjs'], cwd=Path(__file__).resolve().parent,
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     @unittest.skipUnless(shutil.which('node'), 'node is not installed; optional frontend translation check skipped')
     def test_modal_translations_and_french_preference(self):
         script = (
