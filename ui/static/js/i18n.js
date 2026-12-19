@@ -532,6 +532,8 @@ const EN = {
   "Confirmez la lecture de votre boîte mail.": "Confirm reading your mailbox.",
   "Confirmez le retrait de ce suivi.": "Confirm removing this follow-up.",
   "Une erreur interne est survenue.": "An internal error occurred.",
+  "Impossible d’importer la liste livrée.": "Could not import the bundled list.",
+  "Impossible de rafraîchir la liste.": "Could not refresh the list.",
   "Cette page n’a pas pu être chargée": "This page could not be loaded",
   "Le serveur local ne répond pas": "The local server is not responding",
 
@@ -696,7 +698,7 @@ const EN = {
   "Utiliser ce jeton": "Use this token",
   "Pour obtenir l’URL privée de fdb_web, exécutez la commande avec le compte et la configuration du serveur.": "To get your private fdb_web URL, run this command as the service user with the same settings as the server.",
   "Avec fdb_ui.py, ouvrez l’URL privée du fichier indiqué au démarrage.": "For fdb_ui.py, open the private URL in the file named at startup.",
-  "Avec Docker Compose, exécutez cette commande.": "For Docker Compose, run this command.",
+  "Avec Docker Compose, cette commande utilise le port publié (FDB_UI_PORT) ou l’URL publique configurée.": "With Docker Compose, this command uses the published port (FDB_UI_PORT) or the configured public URL.",
   "Ouvrez l’URL complète ou collez uniquement le jeton après #t=. Gardez cette URL privée.": "Open the full URL or paste just the token after #t=. Keep the URL private.",
   "Gardez le jeton d’accès privé. Par défaut, fdb_web le conserve entre les redémarrages.": "Keep your access token private. By default, fdb_web reuses it across restarts.",
   "Par défaut, le port publié par Docker Compose est limité à 127.0.0.1.": "By default, Docker Compose publishes the port on 127.0.0.1 only.",
@@ -813,8 +815,7 @@ export function fromEnglish(text) {
   if (language !== 'fr' || typeof text !== 'string') return text;
   return FR.get(text) || text
     .replace(/^No request with reference (.+)\.$/, 'Aucune demande avec la référence $1.')
-    .replace(/^Could not import the bundled list: /, 'Impossible d’importer la liste livrée : ')
-    .replace(/^Could not refresh the list: /, 'Impossible de rafraîchir la liste : ');
+    .replace(/^What it meant must be one of: /, 'Choisissez une interprétation parmi les suivantes : ');
 }
 
 export function getLanguage() {
@@ -823,16 +824,24 @@ export function getLanguage() {
 
 export function setLanguage(next) {
   language = next === 'fr' ? 'fr' : 'en';
-  try { localStorage.setItem(STORAGE_KEY, language); } catch (error) { /* ignore */ }
-  document.documentElement.lang = language;
-  if (language === 'en') applyLanguage(document.body);
-  return language;
+  let persisted = false;
+  try {
+    localStorage.setItem(STORAGE_KEY, language);
+    persisted = localStorage.getItem(STORAGE_KEY) === language;
+  } catch (error) { /* keep the in-memory choice */ }
+  if (!persisted) localizeDocument();
+  return persisted;
 }
 
 export function initI18n() {
   let saved = '';
   try { saved = localStorage.getItem(STORAGE_KEY) || ''; } catch (error) { saved = ''; }
   language = saved === 'fr' ? 'fr' : 'en';
+  localizeDocument();
+  return language;
+}
+
+function localizeDocument() {
   document.documentElement.lang = language;
   const localize = language === 'fr' ? fromEnglish : translate;
   translateNode(document.body, localize);
@@ -840,7 +849,6 @@ export function initI18n() {
   const description = document.querySelector?.('meta[name="description"]');
   if (description) description.content = localize(description.content);
   startObserver();
-  return language;
 }
 
 export function translate(text) {

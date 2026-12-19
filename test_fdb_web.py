@@ -102,6 +102,15 @@ class FlaskCase(unittest.TestCase):
             self.assertEqual(self.request('POST', '/api/send/smtp', {'confirm': value})[0], 400)
         self.assertEqual(self.request('POST', '/api/inbox', {'confirm': 'false'})[0], 400)
 
+    def test_mail_write_failure_is_sanitised(self):
+        with mock.patch('fdb_ui_service.os.replace', side_effect=OSError('private test path')):
+            status, data = self.request('PUT', '/api/settings/mail', {'smtp_host': 'smtp.example.com'})
+        self.assertEqual(status, 500)
+        self.assertEqual(json.loads(data)['error'], {
+            'code': 'mail_write_failed', 'message': 'An internal error occurred.',
+            'detail': None, 'field': None,
+        })
+
     def test_internal_errors_do_not_disclose_exception_details(self):
         service = self.app.extensions['fdb_service']
         marker = 'private exception marker'
@@ -255,7 +264,7 @@ class TokenPersistenceCase(unittest.TestCase):
         self.addCleanup(self.folder.cleanup)
         self.home = Path(self.folder.name)
         self.previous = {key: os.environ.get(key) for key in
-                         ('FDB_HOME', 'FDB_UI_TOKEN', 'FDB_UI_TOKEN_FILE')}
+                         ('FDB_HOME', 'FDB_UI_TOKEN', 'FDB_UI_TOKEN_FILE', 'FDB_UI_PORT', 'FDB_UI_PUBLIC_URL')}
         for key in self.previous:
             os.environ.pop(key, None)
         os.environ['FDB_HOME'] = str(self.home)
@@ -326,6 +335,35 @@ class TokenPersistenceCase(unittest.TestCase):
         self.assertNotIn('example=123', text)
         self.assertNotIn('#t=', text)
         self.assertNotIn(os.environ['FDB_UI_TOKEN'], text)
+
+    def test_print_token_url_precedence(self):
+        from fdb_web.__main__ import main
+
+        os.environ['FDB_UI_TOKEN'] = 'synthetic-token'
+        for published, public, flags, expected in [
+            ('', '', [], 'http://127.0.0.1:8080'),
+            ('', '', ['--port', '8765'], 'http://127.0.0.1:8765'),
+            ('18080', '', [], 'http://127.0.0.1:18080'),
+            ('18080', '', ['--port', '8080'], 'http://127.0.0.1:8080'),
+            ('18080', 'https://ui.example.com/', [], 'https://ui.example.com'),
+            ('18080', 'https://ui.example.com/', ['--public-url', 'https://other.example.com/ui/'],
+             'https://other.example.com/ui'),
+        ]:
+            with self.subTest(published=published, public=public, flags=flags):
+                os.environ['FDB_UI_PORT'] = published
+                os.environ['FDB_UI_PUBLIC_URL'] = public
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    self.assertEqual(main(['--print-token', *flags]), 0)
+                self.assertEqual(output.getvalue().strip(), expected + '/#t=synthetic-token')
+
+    def test_published_port_does_not_change_server_binding(self):
+        from fdb_web.__main__ import main
+
+        os.environ['FDB_UI_PORT'] = '18080'
+        with mock.patch('fdb_web.__main__.serve') as serve, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(main(['--offline', '--no-scheduler']), 0)
+        self.assertEqual(serve.call_args.kwargs['port'], 8080)
 
     def test_print_token_is_stable_across_calls(self):
         from fdb_web.__main__ import main

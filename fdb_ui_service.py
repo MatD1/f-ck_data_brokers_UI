@@ -2059,13 +2059,14 @@ class UiService:
                     counts = self._import_bundled(state)
                     done['new_brokers'] = counts.get('new', 0)
                     done['notes'].append("Offline mode: the bundled list was used.")
-                except Exception as problem:
-                    done['notes'].append("Could not import the bundled list: %s" % str(problem)[:160])
+                except Exception:
+                    # Notes are returned to the client even when the routine succeeds.
+                    done['notes'].append("Could not import the bundled list.")
             else:
                 try:
                     done['new_brokers'] = fdb.load_brokers(state).get('new', 0)
-                except Exception as problem:
-                    done['notes'].append("Could not refresh the list: %s" % (str(problem) or type(problem).__name__)[:160])
+                except Exception:
+                    done['notes'].append("Could not refresh the list.")
             done['letters_written'] = len(fdb.prepare(state, limit))
             fdb.prepare_forms(state, limit)
             done['forms_waiting'] = sum(1 for request in state.get('requests', {}).values() if _form_waiting(request))

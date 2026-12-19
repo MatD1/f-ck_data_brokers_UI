@@ -380,7 +380,7 @@ docker compose up -d
 docker compose exec fdb-ui python -m fdb_web --print-token
 ```
 
-Open the private URL returned by the last command. The published port is restricted to `127.0.0.1:8080` by default. The persistent data lives in the `fdb-data` volume mounted at `/app/data`:
+Open the private URL returned by the last command. It uses the published `FDB_UI_PORT` on `127.0.0.1` (default `8080`). An explicit `--public-url` or `FDB_UI_PUBLIC_URL` takes precedence. The persistent data lives in the `fdb-data` volume mounted at `/app/data`:
 
 - `state.json`
 - `outbox/`

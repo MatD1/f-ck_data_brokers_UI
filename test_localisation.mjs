@@ -1,7 +1,7 @@
 // Exercise the actual boot module without a browser, network or extra dependencies.
 import assert from 'node:assert/strict';
 import { api, clearToken } from './ui/static/js/api.js';
-import { applyLanguage, getLanguage, translate } from './ui/static/js/i18n.js';
+import { applyLanguage, fromEnglish, getLanguage, translate } from './ui/static/js/i18n.js';
 import { dueText, el, openModal, spinner, toast } from './ui/static/js/ui.js';
 
 class Element extends EventTarget {
@@ -76,6 +76,7 @@ assert.equal(document.documentElement.lang, 'en');
 assert.equal(calls.length, 0);
 assert.match(boot.textContent, /Local interface/);
 assert.match(boot.textContent, /Enter your access token/);
+assert.match(boot.textContent, /published port \(FDB_UI_PORT\)/);
 assert.match(boot.textContent, /paste just the token after #t=/);
 assert.doesNotMatch(boot.textContent, /logs|jeton|réessayer/i);
 assert.deepEqual(boot.find('CODE').map(node => node.textContent), [
@@ -110,18 +111,44 @@ assert.equal(french.find('INPUT')[0].getAttribute('placeholder'), "Jeton d'accè
 assert.deepEqual(french.find('BUTTON').map(node => node.textContent), ['Utiliser ce jeton', 'Réessayer', 'EN']);
 await assert.rejects(api('/api/meta'), { message: 'Jeton d’accès invalide.', code: 'unauthorized' });
 assert.equal(spinner().textContent, 'Chargement…');
+assert.equal(fromEnglish('An internal error occurred.'), 'Une erreur interne est survenue.');
+assert.equal(fromEnglish('Could not import the bundled list.'), 'Impossible d’importer la liste livrée.');
+assert.equal(fromEnglish('Could not refresh the list.'), 'Impossible de rafraîchir la liste.');
+assert.equal(fromEnglish('No request with reference req-example.'), 'Aucune demande avec la référence req-example.');
+assert.equal(fromEnglish('What it meant must be one of: done, bounced.'),
+  'Choisissez une interprétation parmi les suivantes : done, bounced.');
+assert.equal(fromEnglish('Unknown message'), 'Unknown message');
 
 storage.set('fdb_lang', 'unsupported');
 assert.match((await start('#t=%zz')).textContent, /access URL is not valid/);
 assert.equal(location.hash, '#/dashboard');
+const save = localStorage.setItem;
+localStorage.setItem = () => { throw new Error('Storage disabled'); };
 localStorage.getItem = () => { throw new Error('Storage disabled'); };
-assert.equal((await start()).find('INPUT')[0].getAttribute('placeholder'), 'Access token');
+const blocked = await start();
+const [tokenField] = blocked.find('INPUT');
+tokenField.value = 'synthetic-unsent';
+assert.equal(tokenField.getAttribute('placeholder'), 'Access token');
+blocked.find('BUTTON')[2].dispatchEvent(new Event('click'));
+assert.equal(reloads, 1);
+assert.equal(getLanguage(), 'fr');
+assert.equal(document.documentElement.lang, 'fr');
+assert.equal(tokenField.value, 'synthetic-unsent');
+assert.equal(tokenField.getAttribute('aria-label'), "Jeton d'accès");
+assert.match(blocked.textContent, /Saisissez votre jeton/);
+assert.deepEqual(blocked.find('BUTTON').map(node => node.textContent), ['Utiliser ce jeton', 'Réessayer', 'EN']);
+blocked.find('BUTTON')[2].dispatchEvent(new Event('click'));
 assert.equal(getLanguage(), 'en');
+assert.equal(tokenField.getAttribute('placeholder'), 'Access token');
 globalThis.fetch = async () => { throw new Error('Synthetic network failure'); };
 const offline = await start('#t=synthetic-token');
 assert.match(offline.textContent, /The local server is not responding/);
 assert.match(offline.textContent, /Could not reach the local server/);
 assert.equal(location.hash, '#/dashboard');
+offline.find('BUTTON')[1].dispatchEvent(new Event('click'));
+assert.match(offline.textContent, /Impossible de joindre le serveur local/);
+offline.find('BUTTON')[1].dispatchEvent(new Event('click'));
+assert.equal(reloads, 1);
 
 assert.equal(spinner('Vérification…').textContent, 'Checking…');
 assert.equal(translate('Effectif : ') + translate('non configuré'), 'Effective: not configured');
@@ -146,6 +173,7 @@ Element.prototype.querySelectorAll = () => [];
 Element.prototype.classList = { remove() {} };
 window.scrollTo = () => {};
 localStorage.getItem = key => storage.get(key);
+localStorage.setItem = save;
 globalThis.fetch = async (path, { headers }) => {
   assert.equal(headers['X-FDB-Token'], 'synthetic-success');
   const data = path === '/api/meta' ? { offline: true } : { stats: {}, alerts: [] };
@@ -160,3 +188,26 @@ for (const [lang, title] of [['en', 'Dashboard'], ['fr', 'Tableau de bord']]) {
   assert.equal(document.getElementById('topbar-title').textContent, title);
   assert.equal(document.getElementById('main').find('H1')[0].textContent, title);
 }
+
+// An existing preference may be readable even when writes fail or are ignored.
+const toggle = document.getElementById('language-toggle');
+localStorage.setItem = () => { throw new Error('Write blocked'); };
+toggle.dispatchEvent(new Event('click'));
+await settle();
+assert.equal(reloads, 1);
+assert.equal(storage.get('fdb_lang'), 'fr');
+assert.equal(getLanguage(), 'en');
+assert.equal(toggle.textContent, 'FR');
+assert.equal(document.body.find('NAV')[0].textContent, 'Dashboard');
+assert.equal(document.getElementById('main').find('H1')[0].textContent, 'Dashboard');
+storage.set('fdb_lang', 'en');
+localStorage.setItem = () => {};
+toggle.dispatchEvent(new Event('click'));
+await settle();
+assert.equal(reloads, 1);
+assert.equal(toggle.getAttribute('aria-label'), 'Passer en anglais');
+assert.equal(document.getElementById('main').find('H1')[0].textContent, 'Tableau de bord');
+localStorage.setItem = save;
+toggle.dispatchEvent(new Event('click'));
+assert.equal(reloads, 2);
+assert.equal(storage.get('fdb_lang'), 'en');

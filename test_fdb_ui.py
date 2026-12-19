@@ -293,6 +293,14 @@ class ServiceCase(unittest.TestCase):
         self.assertGreaterEqual(self.service.dashboard()['stats']['complaints_ready'], 1)
         self.assertEqual(chased['counts']['reminders'], 0)
 
+    def test_routine_notes_omit_exception_details(self):
+        self.person()
+        with mock.patch.object(self.service, '_import_bundled', side_effect=OSError('private test path')):
+            self.assertEqual(self.service.routine({})['notes'], ['Could not import the bundled list.'])
+        self.service.offline = False
+        with mock.patch.object(fdb, 'load_brokers', side_effect=OSError('private test path')):
+            self.assertEqual(self.service.routine({})['notes'], ['Could not refresh the list.'])
+
     def test_backup_is_local_and_state_root_stays_clean(self):
         self.person()
         result = self.service.state_backup()
@@ -403,6 +411,23 @@ class HttpCase(unittest.TestCase):
         status, data = self.request('GET', '/static/js/i18n.js', token=False)
         self.assertEqual(status, 200)
         self.assertIn(b'Dashboard', data)
+
+    def test_service_errors_are_sanitised(self):
+        with mock.patch.object(fdb, 'BUNDLED_LIST') as path:
+            path.read_text.side_effect = OSError('private test path')
+            status, data = self.request('POST', '/api/brokers/import', {'mode': 'bundled'})
+        self.assertEqual(status, 500)
+        self.assertEqual(json.loads(data)['error'], {
+            'code': 'bundled_list_missing', 'message': 'An internal error occurred.',
+            'detail': None, 'field': None,
+        })
+        problem = fdb_ui_service.UiError('private message', 'example', 503, 'private detail', 'private field')
+        with mock.patch.object(self.service, 'dashboard', side_effect=problem):
+            status, data = self.request('GET', '/api/dashboard')
+        self.assertEqual(status, 503)
+        self.assertEqual(json.loads(data)['error'], {
+            'code': 'example', 'message': 'An internal error occurred.', 'detail': None, 'field': None,
+        })
 
     def test_profile_import_generate_and_dashboard_over_http(self):
         status, data = self.request('POST', '/api/brokers/import', {'mode': 'bundled'})

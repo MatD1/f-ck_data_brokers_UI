@@ -9,7 +9,7 @@ from waitress import serve
 import fdb_ui_service as service
 import fuck_data_brokers as fdb
 from .app import create_app
-from .config import WebConfig, env_int
+from .config import DEFAULT_PORT, WebConfig, env_int
 
 
 def main(argv=None):
@@ -18,7 +18,7 @@ def main(argv=None):
         description="Local web interface for f*ck_data_brokers.",
     )
     parser.add_argument('--host', default='127.0.0.1', help='bind address (default: 127.0.0.1)')
-    parser.add_argument('--port', type=int, default=8080, help='port (default: 8080)')
+    parser.add_argument('--port', type=int, help='port (default: 8080)')
     parser.add_argument('--public-url', default=os.environ.get('FDB_UI_PUBLIC_URL') or '',
                         help='public URL to display and allow (default: http://127.0.0.1:8080/)')
     parser.add_argument('--home', default='', help='FDB_HOME directory (default: ~/.fuck_data_brokers)')
@@ -39,13 +39,18 @@ def main(argv=None):
     parser.add_argument('--token-file', default=os.environ.get('FDB_UI_TOKEN_FILE') or '',
                         help='persistent token file (default: $FDB_HOME/ui_token)')
     parser.add_argument('--print-token', action='store_true',
-                        help='print the private access URL and exit')
+                        help='print the private access URL and exit (defaults to FDB_UI_PORT when set)')
     parser.add_argument('--version', action='store_true', help='show version information')
     args = parser.parse_args(argv)
 
     if args.version:
         print('fdb_web %s / fuck_data_brokers %s' % (service.UI_VERSION, fdb.VERSION))
         return 0
+    if args.port is None:
+        # Compose exec skips the entrypoint that normally exports the public URL.
+        args.port = DEFAULT_PORT
+        if args.print_token and not args.public_url:
+            args.port = env_int('FDB_UI_PORT', DEFAULT_PORT, 1, 65535)
     if not 0 <= args.port <= 65535:
         print('Port must be between 0 and 65535.')
         return 2

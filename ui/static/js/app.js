@@ -56,9 +56,17 @@ function parseToken() {
   history.replaceState(null, '', '#/dashboard');
 }
 
-function switchLanguage() {
-  setLanguage(getLanguage() === 'fr' ? 'en' : 'fr');
-  location.reload();
+function switchLanguage(event) {
+  const persisted = setLanguage(getLanguage() === 'fr' ? 'en' : 'fr');
+  if (persisted) {
+    location.reload();
+    return;
+  }
+  updateLanguageButton(event.currentTarget);
+  if (!appRoot.hidden) {
+    updateChrome();
+    render().catch(handleRenderError);
+  }
 }
 
 function bootLanguageButton() {
@@ -95,7 +103,7 @@ function showAuth(message) {
     el('p', { id: 'token-message', role: 'status' }, message),
     el('p', { class: 'muted' }, "Pour obtenir l’URL privée de fdb_web, exécutez la commande avec le compte et la configuration du serveur."),
     el('p', {}, el('code', {}, 'python -m fdb_web --print-token')),
-    el('p', { class: 'muted' }, 'Avec Docker Compose, exécutez cette commande.'),
+    el('p', { class: 'muted' }, 'Avec Docker Compose, cette commande utilise le port publié (FDB_UI_PORT) ou l’URL publique configurée.'),
     el('p', {}, el('code', {}, 'docker compose exec fdb-ui python -m fdb_web --print-token')),
     el('p', { class: 'muted small' }, 'Avec fdb_ui.py, ouvrez l’URL privée du fichier indiqué au démarrage.'),
     el('p', { class: 'muted' }, 'Ouvrez l’URL complète ou collez uniquement le jeton après #t=. Gardez cette URL privée.'),

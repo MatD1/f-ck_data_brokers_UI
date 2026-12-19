@@ -207,6 +207,8 @@ class UiHandler(BaseHTTPRequestHandler):
             pass
 
     def _send_error(self, status, code, message, detail=None, field=None):
+        if status >= 500:
+            message, detail, field = 'An internal error occurred.', None, None
         self._send_json({'error': {'code': code, 'message': message, 'detail': detail, 'field': field}}, status)
 
     def _serve_file(self, relative, content_type):
