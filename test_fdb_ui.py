@@ -218,6 +218,80 @@ class ServiceCase(unittest.TestCase):
         exported = json.loads(self.service.export_state())
         self.assertEqual(exported, fdb.load())
 
+    def test_australian_directory_and_batch_parity(self):
+        self.person('australia')
+        manual = self.add()
+        self.service.import_brokers({'mode': 'bundled'})
+        listing = self.service.list_brokers({'jurisdiction': 'profile'})
+        self.assertEqual(listing['matching'], 7)
+        self.assertTrue(all(row['only'] == ['australia'] and row['evidence'].startswith('https://')
+                            for row in listing['items']))
+        self.assertEqual(self.service.list_brokers({'jurisdiction': 'unverified', 'q': 'Example Broker'})['items'][0]['key'], manual)
+        self.assertEqual(self.generate(match='Example Broker', broker_key=manual, confirm_unverified='true')['written'], 0)
+        for forms, match, expected in [(False, '', 3), (True, 'smrtr', 1), (True, '', 3)]:
+            options = dict(limit=100, forms=forms, match=match)
+            preview = self.service.preview_generate(options)['items']
+            self.assertEqual(len(preview), expected)
+            if not forms:
+                entries = json.loads(fdb.MORE_LIST.read_text(encoding='utf-8'))['brokers']
+                names = {'Data Solutions Australia', 'List Factory', 'Lead Lists'}
+                self.assertEqual({item['name'] for item in preview}, names)
+                self.assertEqual({item['email'] for item in preview},
+                                 {entry['email'] for entry in entries if entry['name'] in names})
+            made = self.generate(**options)['letters']
+            self.assertEqual([row['name'] for row in preview], [row['broker'] for row in made])
+            if forms:
+                self.assertTrue(all(row['form_url'].startswith('https://') and not row['to'] for row in made))
+        before = fdb.load()
+        self.service.import_brokers({'mode': 'bundled'})
+        after = fdb.load()
+        self.assertEqual(before['requests'], after['requests'])
+        self.assertEqual(before['brokers'][manual], after['brokers'][manual])
+        self.assertEqual(before['profile'], after['profile'])
+        self.assertEqual(self.generate()['written'], 0)
+
+    def test_australian_scheduled_defaults_and_mcp_selection(self):
+        self.person('australia')
+        key = self.add()
+        self.service.routine({})
+        requests = fdb.load()['requests']
+        self.assertEqual(len(requests), 7)
+        self.assertTrue(all(r['broker'].startswith('more-au-') for r in requests.values()))
+        self.assertEqual(fdb.call_tool('fdb_write_letters', {'match': 'Example Broker'})['written'], 0)
+        self.assertEqual(fdb.call_tool('fdb_write_letters', {'broker_key': key, 'confirm_unverified': True})['written'], 1)
+
+    def test_held_draft_review_is_bound_to_current_address(self):
+        self.person()
+        key = self.add()
+        ref = self.generate()['letters'][0]['ref']
+        self.person('australia')
+        request = fdb.load()['requests'][ref]
+        path = Path(request['draft'])
+        original = path.read_bytes()
+        item = self.service.send_view()['items'][0]
+        self.assertEqual(item['hold'], 'unverified')
+        self.assertFalse(item['sendable'])
+        self.assertFalse(item['mailto'])
+        self.assertFalse(self.service.get_request(ref)['gmail_url'])
+        approval = dict(ref=ref, broker_key=key, to=item['to'], confirm=True)
+        for invalid in (dict(confirm='true'), dict(broker_key='other'), dict(ref='other')):
+            with self.assertRaises(fdb_ui_service.UiError):
+                self.service.authorise_draft({**approval, **invalid})
+        self.service.authorise_draft(approval)
+        self.assertTrue(self.service.send_view()['items'][0]['sendable'])
+        self.service.store.mutate(lambda state: state['brokers'][key].update(email='new@example.com'))
+        changed = self.service.send_view()['items'][0]
+        self.assertEqual(changed['hold'], 'changed')
+        with self.assertRaises(fdb_ui_service.UiError):
+            self.service.authorise_draft(approval)
+        with mock.patch.object(fdb, 'smtp_send') as sender:
+            self.assertEqual(fdb.send_all(fdb.load()), [])
+            sender.assert_not_called()
+        self.service.authorise_draft(dict(approval, to=changed['to']))
+        self.assertTrue(self.service.send_view()['items'][0]['sendable'])
+        self.assertEqual(path.read_bytes(), original)
+        self.assertEqual(fdb.load()['requests'][ref]['body'], request['body'])
+
     def test_australian_profile_letter_and_regulator(self):
         result = self.service.save_profile({
             'name': 'Avery Exampleton', 'email': 'avery@example.com',
@@ -226,9 +300,13 @@ class ServiceCase(unittest.TestCase):
         })
         self.assertEqual(result['profile']['law'], 'au_privacy')
         self.assertEqual(result['profile']['deadline_days'], 30)
-        self.add()
-        ref = self.generate()['letters'][0]['ref']
+        key = self.add()
+        self.assertEqual(self.generate(broker_key=key)['written'], 0)
+        self.assertEqual(self.generate(confirm_unverified=True)['written'], 0)
+        ref = self.generate(broker_key=key, confirm_unverified=True)['letters'][0]['ref']
         request = self.service.get_request(ref)
+        self.assertIn('suppression', request['body'])
+        self.assertNotIn(fdb.BROKER_ASK, request['body'])
         self.assertEqual(request['law'], 'au_privacy')
         self.assertIn('Privacy Act 1988', request['body'])
         self.assertIn('7.6', request['body'])

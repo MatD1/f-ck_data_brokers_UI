@@ -40,6 +40,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -88,7 +89,7 @@ LAW_NAME = {
     'uk_gdpr': 'UK GDPR Article 17 erasure and Article 21 objection',
     'lgpd': 'LGPD Article 18 elimination and objection request',
     'nldp': 'Swiss nLPD/FADP correction, objection and deletion request',
-    'au_privacy': 'Privacy Act 1988 direct marketing opt-out and destruction request',
+    'au_privacy': 'Privacy Act 1988 direct marketing opt-out and data retention review',
     'policy': 'Deletion request under your privacy policy',
 }
 
@@ -102,7 +103,7 @@ LAW_TEXT = {
     'lgpd': 'Under Article 18 of Brazil\'s General Data Protection Law (LGPD, Law No. 13,709/2018), I request the anonymization, blocking or elimination of my personal data that is unnecessary, excessive or processed in non-compliance with the Law (item IV), and the elimination of any personal data processed with my consent (item VI). I revoke any such consent (item IX). I also request information on the public and private entities with which you have shared my data (item VII). Under paragraph 2 of Article 18, I object to any processing carried out without my consent that does not comply with the Law. Under paragraph 4, if you cannot act on this at once, please reply stating that you are not the processing agent and naming that agent where possible, or giving the reasons of fact or law that prevent you.',
     'nldp': 'Under Article 32(1) of the Swiss Federal Act on Data Protection (FADP/nLPD, SR 235.1), I request that incorrect personal data about me be corrected. Under Article 32(2), I request that the processing of my personal data be prohibited or that the data be deleted, and I invoke my personality rights under Article 28 et seq. of the Swiss Civil Code. Please confirm the action taken and the date it was completed, or state the specific legal reason any part of this request is declined. If you hold no personal data matching the details below, please confirm that.',
     # Australian jurisdiction adapted from upstream laws.py and OAIC APP 7/11 guidance.
-    'au_privacy': 'To the extent the Privacy Act 1988 (Cth) applies to your organisation, under Australian Privacy Principle 7.6 I request that you stop sending me direct marketing communications and stop using or disclosing my personal information to facilitate direct marketing by other organisations. Please tell me the source of my personal information where APP 7.7 requires it. Please respond free of charge within a reasonable period (generally 30 days according to OAIC guidance). I withdraw any consent I have given for those purposes. Under APP 11.2, where you no longer need my personal information for a permitted purpose and no statutory exception applies, please take reasonable steps to destroy or de-identify it. Please confirm what action you have taken or explain the reason for any refusal.',
+    'au_privacy': 'Where the Privacy Act 1988 (Cth) and Australian Privacy Principle 7 apply, under APP 7.6 I ask you to stop sending me direct marketing and stop using or disclosing my personal information to facilitate direct marketing by others. I withdraw consent for those purposes. Please identify the source of my information unless unreasonable or impracticable. Under APP 7.7 please act free of charge within a reasonable period (generally 30 days). Please keep only the minimum suppression record needed to honour this opt-out. Suppression prevents future marketing and is distinct from deletion. Under APP 11.2 please take reasonable steps to destroy or de-identify personal information no longer needed for any permitted purpose, except Commonwealth records or where retention is required by Australian law or a court or tribunal order.',
     'policy': 'Under your privacy policy and any privacy law that applies where I live, I request that you delete the personal information you hold about me, stop publishing it, and confirm the action taken or the reason it is declined.',
 }
 
@@ -369,8 +370,9 @@ def read_more():
         for entry in json.loads(file.read_text(encoding='utf-8')).get(group, []) if file.exists() else []:
             name, email = ' '.join(str(entry.get('name', '')).split()), clean_email(entry.get('email'))
             if name_key(name) and (email or web_address(entry.get('rights_url')) or web_address(entry.get('website'))) and web_address(entry.get('evidence')):
-                brokers[prefix + name_key(name).replace(' ', '-')] = {'name': name[:200], 'email': email, 'website': str(entry.get('website') or '')[:300], 'rights_url': str(entry.get('rights_url') or '')[:300], 'source': source,
-                                                                    **{k: web_address(entry.get(k)) for k in ('delete_url', 'export_url') if web_address(entry.get(k))}, **({'only': sorted(set(entry['only']) & set(PLACES))} if entry.get('only') else {})}
+                scope = 'au-' if entry.get('only') == ['australia'] else ''
+                brokers[prefix + scope + name_key(name).replace(' ', '-')] = {'name': name[:200], 'email': email, 'website': str(entry.get('website') or '')[:300], 'rights_url': str(entry.get('rights_url') or '')[:300], 'source': source,
+                                                                    **{k: web_address(entry.get(k)) for k in ('delete_url', 'export_url', 'evidence') if web_address(entry.get(k))}, **({'only': sorted(set(entry['only']) & set(PLACES))} if entry.get('only') else {})}
     return brokers
 
 
@@ -408,7 +410,8 @@ def gather(old=None, fetcher=None, conditional=True, files=None):
     for key in sorted(brokers, key=lambda k: (order.index(k.split('-')[0]) if k.split('-')[0] in order else len(order), k)):
         broker = brokers[key]
         broker.pop('same_as', None)
-        same = first.setdefault(name_key(broker['name']) or key, key)
+        identity = (name_key(broker['name']) or key, 'australia' in broker.get('only', []))
+        same = first.setdefault(identity, key)
         if same != key:
             broker['same_as'] = same
     return {'brokers': brokers, 'sources': sources}, problems
@@ -502,11 +505,14 @@ APP_ALL = 'This request covers everything: any account registered to the email a
 
 def first_letter(profile, broker, law, ref, everything=None):
     subject = LAW_NAME[law] + ' from ' + profile['name'] + ' [' + ref + ']'
+    scope = BROKER_ASK if everything is None else APP_ALL if everything else APP_KEEP
+    if law == 'au_privacy' and everything is None:
+        scope = 'Please locate only records matching me and do not affect others who share my name.'
     body = '\n\n'.join([
         'To the privacy contact at ' + broker['name'] + ',',
         'I am ' + profile['name'] + '. This is my own request about my own personal information.',
         LAW_TEXT[law],
-        BROKER_ASK if everything is None else APP_ALL if everything else APP_KEEP,
+        scope,
         'Details, provided only so that you can locate my records:\n' + '\n'.join(details(profile)),
         'Please reply to this address with confirmation of the action taken and the date it was completed, or the specific reason any part of this request is declined. Please do not use these details for any purpose other than processing this request.',
         'Reference ' + ref + '.',
@@ -598,11 +604,72 @@ def gmail_link(to, subject, body):
     return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + urllib.parse.quote(to) + '&su=' + urllib.parse.quote(subject) + '&body=' + urllib.parse.quote(body)
 
 
+HOLD_MESSAGES = {
+    'unverified': 'Draft held. Australian relevance is unverified. Review this recipient in the send queue.',
+    'changed': 'Draft held. The recipient changed. Review the new address in the send queue.',
+    'excluded': 'Draft held. This broker is restricted to another jurisdiction.',
+    'invalid': 'Draft held. The recipient address is missing or invalid.',
+}
+
+
+def recipient_binding(request, address):
+    return {'ref': request['ref'], 'broker': request['broker'], 'to': address}
+
+
+def draft_hold(state, request, address=None):
+    """Check first contact against the actual queue destination, including pre-0.1.2 drafts."""
+    if request.get('state') != 'draft' or request.get('via') == 'form':
+        return ''
+    if ((state.get('profile') or {}).get('place') != 'australia'
+            and request.get('law') != 'au_privacy' and not request.get('recipient_approval')):
+        return ''
+    key = request['broker']
+    broker = state['brokers'].get(key, {})
+    if address is None:
+        address = broker.get('email', '')
+    if not isinstance(address, str) or not email_domain(address) or address != address.strip():
+        return 'invalid'
+    reason = jurisdiction_reason('australia', key, broker)
+    if reason == 'wrong_jurisdiction':
+        return 'excluded'
+    approval = request.get('recipient_approval')
+    if approval == recipient_binding(request, address):
+        return ''
+    if approval or request.get('draft_to', address) != address:
+        return 'changed'
+    return 'unverified' if reason else ''
+
+
+def authorise_draft(state, ref, key, address, confirm):
+    request = state['requests'].get(ref)
+    broker = state['brokers'].get(key, {})
+    if (confirm is not True or not request or request['broker'] != key or broker.get('email') != address
+            or broker.get('needs_review') or draft_hold(state, request, address) not in ('unverified', 'changed')):
+        raise Oops('Review the current draft and verify its recipient before confirming.')
+    request['recipient_approval'] = recipient_binding(request, address)
+    log(request, 'Recipient approved for this request only.')
+
+
 def unsent(state):
     """Every email waiting to go: first letters, then answers, reminders and final notices."""
-    items = [{'ref': r['ref'], 'label': 'request', 'to': state['brokers'][r['broker']]['email'], 'subject': r['subject'], 'body': r['body'], 'broker': state['brokers'][r['broker']]['name']}
-             for r in state['requests'].values() if r['state'] == 'draft' and r.get('via') != 'form']
-    return items + [dict(item, broker=state['brokers'][state['requests'][item['ref']]['broker']]['name']) for item in state.get('mail', []) if item['ref'] in state['requests']]
+    items = []
+    for ref, request in state['requests'].items():
+        if request.get('state') == 'draft' and request.get('via') != 'form':
+            broker = state['brokers'].get(request['broker'], {})
+            items.append({'ref': ref, 'label': 'request', 'to': broker.get('email') or '',
+                          'subject': request.get('subject', ''), 'body': request.get('body', '')})
+    items.extend(dict(item) for item in state.get('mail', []) if item['ref'] in state['requests'])
+    for item in items:
+        request = state['requests'][item['ref']]
+        broker = state['brokers'].get(request['broker'], {})
+        item['broker'] = broker.get('name') or request['broker']
+        item['hold'] = draft_hold(state, request, item.get('to', ''))
+    return items
+
+
+def held_drafts(state):
+    return [{'ref': item['ref'], 'reason': HOLD_MESSAGES[item['hold']]}
+            for item in unsent(state) if item['hold']]
 
 
 def write_send_page(state):
@@ -611,6 +678,11 @@ def write_send_page(state):
     cards, e = [], html.escape
     for item in unsent(state):
         to, subject, body = item['to'], item['subject'], item['body']
+        hold = item['hold']
+        if hold:
+            cards.append('<section><h2>' + e(item['broker']) + ' ' + e(item['ref']) + '</h2><p>'
+                         + e(HOLD_MESSAGES[hold]) + '</p><p>' + e(to) + '</p><pre>' + e(body) + '</pre></section>')
+            continue
         link, paste = mail_link(to, subject, body)
         kind = '' if item['label'] == 'request' else ' <small>' + e(item['label'].replace('-', ' ').replace('_', ' ')) + '</small>'
         cards.append('<section><h2>' + e(item['broker']) + ' <small>' + e(item['ref']) + '</small>' + kind + '</h2>'
@@ -706,7 +778,7 @@ def apps(state, text=''):
 def find_brokers(state, text='', limit=50):
     """Look through the list by name, so you can see who is on it before you write to anyone."""
     asked, skipped, want = {r['broker'] for r in state['requests'].values()}, set(state.get('skip', [])), str(text).strip().lower()
-    found = [{'name': b['name'], 'email': b.get('email', ''), 'website': b.get('website', ''), 'from': b.get('source', ''),
+    found = [{'key': key, 'name': b['name'], 'email': b.get('email', ''), 'website': b.get('website', ''), 'from': b.get('source', ''),
               'status': 'skipped by you' if key in skipped else 'already asked' if key in asked else 'not asked yet'}
              for key, b in sorted(state['brokers'].items(), key=lambda item: item[1]['name'].lower()) if want in b['name'].lower()]
     return {'matching': len(found), 'brokers': found[:limit]}
@@ -728,21 +800,65 @@ def skip_brokers(state, text, undo=False):
     return {'brokers': sorted(state['brokers'][key]['name'] for key in keys), 'skipped_now': not undo}
 
 
-def prepare(state, limit=20, match='', forms=False, everything=False):
-    """Write first letters for brokers that have an email address and no request yet. `match` keeps it to
-    brokers whose name contains that text. With `forms`, it is the brokers with no email address instead."""
-    profile, law = need_profile(state), law_of(state)
-    # A broker that said "done" or "nothing here" is asked again after AGAIN_DAYS: they buy the same data again. No law sets the number.
-    asked = {r['broker'] for r in state['requests'].values() if forms or r['state'] not in ('done', 'no_record') or r['sent_at'] > now() - AGAIN_DAYS * DAY}
-    skipped, want, made = set(state.get('skip', [])), str(match or '').strip().lower(), []
-    for key, broker in sorted(state['brokers'].items(), key=lambda item: item[1]['name'].lower()):
-        if len(made) >= limit:
+def jurisdiction_reason(place, key, broker):
+    only = broker.get('only', [])
+    if 'only' in broker and place not in only:
+        return 'wrong_jurisdiction'
+    if place == 'australia' and ('australia' not in only or key.startswith('me-') or broker.get('needs_review')):
+        return 'confirmation_required'
+    return ''
+
+
+def asked_keys(state, forms=False):
+    cutoff = now() - AGAIN_DAYS * DAY
+    return {r['broker'] for r in state['requests'].values()
+            if forms or r['state'] not in ('done', 'no_record') or (r.get('sent_at') or 0) > cutoff}
+
+
+def match_name(value):
+    text = unicodedata.normalize('NFKD', str(value or '').casefold())
+    return ' '.join(''.join(c for c in text if not unicodedata.combining(c)).split())
+
+
+def eligible_brokers(state, limit, match='', forms=False, broker_key='', confirm_unverified=False):
+    place = need_profile(state)['place']
+    asked = asked_keys(state, forms)
+    skipped = set(state.get('skip', []))
+    want = match_name(match)
+    for key, broker in sorted(state['brokers'].items(), key=lambda item: match_name(item[1]['name'])):
+        if limit <= 0:
             break
-        if key in asked or key in skipped or want not in broker['name'].lower() or key.startswith('app-') and not want or profile['place'] not in broker.get('only', PLACES) or (broker.get('email') or not form_url(broker) if forms else not broker.get('email')):
+        if broker.get('same_as') or key in asked or key in skipped or (broker_key and key != broker_key):
             continue
+        if want not in match_name(broker['name']):
+            continue
+        if key.startswith('app-') and not (want or (forms and key == broker_key)):
+            continue
+        reason = jurisdiction_reason(place, key, broker)
+        if reason == 'wrong_jurisdiction':
+            continue
+        if reason and not (key == broker_key and confirm_unverified is True):
+            continue
+        if forms:
+            if broker.get('email') or not form_url(broker):
+                continue
+        elif not broker.get('email'):
+            continue
+        yield key, broker
+        limit -= 1
+
+
+def prepare(state, limit=20, match='', forms=False, everything=False, broker_key='', confirm_unverified=False):
+    profile, law = need_profile(state), law_of(state)
+    made = []
+    for key, broker in eligible_brokers(state, limit, match, forms, broker_key, confirm_unverified):
         ref = new_ref()
         subject, body = (LAW_NAME[law] + ' [' + ref + ']', form_text(profile, law, ref)) if forms else first_letter(profile, broker, law, ref, everything if key.startswith('app-') else None)
         request = {'ref': ref, 'broker': key, 'law': law, 'state': 'draft', 'subject': subject, 'body': body, 'sent_at': 0, 'due_at': 0, 'answers': []}
+        if not forms and profile['place'] == 'australia':
+            request['draft_to'] = broker['email']
+            if broker_key == key and confirm_unverified is True:
+                request['recipient_approval'] = recipient_binding(request, broker['email'])
         request.update({'via': 'form'} if forms else {'draft': write_draft(profile, broker['email'], subject, body, ref, 'request')})
         log(request, 'Form sheet written.' if forms else 'Letter written.')
         state['requests'][ref] = request
@@ -772,10 +888,10 @@ def form_waiting(request):
     return request['state'] == 'form' or request['state'] == 'draft' and request.get('via') == 'form'
 
 
-def prepare_forms(state, limit=10):
+def prepare_forms(state, limit=10, **target):
     """For brokers with no email address: the form you fill in yourself, with everything ready to paste.
     You are the person, so you press submit and you do any CAPTCHA. Nothing is bypassed and nothing is submitted for you."""
-    return prepare(state, limit, forms=True)
+    return prepare(state, limit, forms=True, **target)
 
 
 def write_forms_page(state):
@@ -804,6 +920,7 @@ def queue(state, profile, broker, ref, label, subject, body):
 
 def mark_sent(state, refs):
     done = []
+    refs = [ref for ref in refs if not draft_hold(state, state['requests'].get(ref, {}))]
     state['mail'] = [item for item in state.get('mail', []) if item['ref'] not in refs]
     for ref in refs:
         request = state['requests'].get(ref)
@@ -826,12 +943,16 @@ def send_all(state, limit=20, password=None):
     if limit < 0:
         raise Oops('A send limit cannot be negative. Nothing was sent.')
     profile = need_profile(state)
-    waiting, done = unsent(state), []
+    done = []
+    waiting = [item for item in unsent(state) if not item['hold']]
     held = [i for i in waiting if pending_review(state, i)]
     items = [i for i in waiting if not pending_review(state, i)]
     items = [i for i in items if i['label'] != 'request'] + [i for i in items if i['label'] == 'request'][:limit]
     if held and not items:
         raise Oops('Unreviewed broker addresses are held back. Verify the address on the company website and add it yourself in the UI or CLI before automatic sending.')
+
+    if not items:
+        return []
 
     def accepted(item):
         if item['label'] == 'request':
@@ -1210,11 +1331,12 @@ def routine(state, limit=20, send=False, read=False):
     chased = chase(state)
     done['reminders_written'], done['complaints_ready'] = len(chased['reminders']), len(chased['complaints'])
     done['waiting_to_send'], done['send_page'], done['forms_page'] = len(unsent(state)), write_send_page(state), write_forms_page(state)
+    done['held'] = held_drafts(state)
     if send:
         if not os.environ.get('FDB_SMTP_PASS'):
             done['notes'].append('Nothing was sent: set FDB_SMTP_PASS to your app password to send on a schedule, or open the send page.')
         else:
-            done['sent'] = send_all(state, max(limit, 20))  # letters already waiting go out whatever today's limit for new ones
+            done['sent'] = send_all(state, max(limit, 20))
             done['waiting_to_send'] = len(unsent(state))
     return done
 
@@ -1245,8 +1367,8 @@ TOOLS = [
     ('fdb_add_broker', 'Add one broker by hand. Use only a privacy email address published on the broker\'s own site. Automatic sending stays blocked until the person adds the verified address themselves.', {'name': 'Broker name', 'email': 'Privacy email address', 'website': 'Website'}, ['name', 'email']),
     ('fdb_find_brokers', 'Look through the broker list by name. Use it to show the person who is on the list before any letter is written.', {'text': 'Part of a broker name; leave out to see the first 50'}, []),
     ('fdb_skip_brokers', 'Leave out every broker whose name contains the text, so it is never written to. The person decides who gets a letter. Set undo to "yes" to put them back.', {'text': 'Part of a broker name', 'undo': '"yes" to stop skipping them'}, ['text']),
-    ('fdb_write_letters', 'Write deletion and opt-out letters for brokers not yet asked. Returns each letter and its draft file. Sends nothing. Each letter gives the broker the person\'s name, email address and city, and nothing else.', {'limit': 'How many (default 20)', 'match': 'Only brokers whose name contains this text'}, []),
-    ('fdb_forms', 'For brokers that answered "use our form", or publish no email address: returns each broker\'s own form page and the exact values to enter. If you have a browser tool you may open the page and fill the fields while the person watches; the person completes any CAPTCHA and presses submit themselves. Enter only the values given. Never upload an identity document. Afterwards call fdb_mark_sent.', {'limit': 'How many (default 10)'}, []),
+    ('fdb_write_letters', 'Write deletion and opt-out letters for brokers not yet asked. Returns each letter and its draft file. Sends nothing. Each letter gives the broker the person\'s name, email address and city, and nothing else.', {'broker_key': 'Exact key from find', 'confirm_unverified': 'Set true only after explicit user confirmation for this unverified recipient', 'limit': 'How many (default 20)', 'match': 'Only brokers whose name contains this text'}, []),
+    ('fdb_forms', 'For brokers that answered "use our form", or publish no email address: returns each broker\'s own form page and the exact values to enter. If you have a browser tool you may open the page and fill the fields while the person watches; the person completes any CAPTCHA and presses submit themselves. Enter only the values given. Never upload an identity document. Afterwards call fdb_mark_sent.', {'broker_key': 'Exact key from find', 'confirm_unverified': 'Set true only after explicit user confirmation for this unverified recipient', 'limit': 'How many (default 10)'}, []),
     ('fdb_form_demands_id', 'Call this when a broker\'s form will not go through without a photo of the person\'s identity document. Never upload one. The request carries on by email, or the tool says where to complain.', {'ref': 'Request reference'}, ['ref']),
     ('fdb_send', 'Send the written letters through the person\'s own free mailbox. Needs FDB_SMTP_PASS set to an app password. Ask the person before sending. Without it, give them the send page from fdb_write_letters.', {'limit': 'How many (default 20)'}, []),
     ('fdb_mark_sent', 'Record that the person sent these letters themselves.', {'refs': 'Comma-separated references, or "all"'}, ['refs']),
@@ -1261,7 +1383,8 @@ TOOLS = [
 
 def record_sent(state, refs):
     if refs == ['all']:
-        refs, state['mail'] = [r['ref'] for r in state['requests'].values() if r['state'] == 'draft' and r.get('via') != 'form'], []
+        refs = [r['ref'] for r in state['requests'].values() if r['state'] == 'draft' and r.get('via') != 'form']
+        state['mail'] = [item for item in state.get('mail', []) if draft_hold(state, state['requests'].get(item['ref'], {}))]
     return mark_sent(state, refs)
 
 
@@ -1300,12 +1423,12 @@ def _call_tool(name, args):
         if out['place'] == 'california':
             out['tell_the_person'] = DROP_TIP
     elif name == 'fdb_write_letters':
-        made = prepare(state, how_many(args, 20), args.get('match', ''))
+        made = prepare(state, how_many(args, 20), args.get('match', ''), broker_key=args.get('broker_key'), confirm_unverified=args.get('confirm_unverified'))
         out = {'written': len(made), 'letters': [{'ref': r['ref'], 'to': state['brokers'][r['broker']]['email'], 'broker': state['brokers'][r['broker']]['name'], 'subject': r['subject'], 'draft': r['draft']} for r in made],
                'send_page': write_send_page(state),
                'next': 'The person opens send_page in a browser and clicks one button per letter (free, no setup), then you call fdb_mark_sent. Or use fdb_send if an app password is set.'}
     elif name == 'fdb_forms':
-        prepare_forms(state, how_many(args, 10))
+        prepare_forms(state, how_many(args, 10), broker_key=args.get('broker_key'), confirm_unverified=args.get('confirm_unverified'))
         profile = need_profile(state)
         out = {'forms': [{'ref': r['ref'], 'broker': state['brokers'][r['broker']]['name'], 'form_page': form_url(state['brokers'][r['broker']]),
                           'enter': {**{key: profile[key] for key in ('name', 'email', 'email2', 'city', 'region', 'country') if key in profile}, 'request_text': r['body']}}
@@ -1314,7 +1437,7 @@ def _call_tool(name, args):
     elif name == 'fdb_send':
         if not os.environ.get('FDB_SMTP_PASS'):
             raise Oops('Sending from here needs FDB_SMTP_PASS set to an app password, which only the person can create. Without it, give them the send page: ' + write_send_page(state))
-        out = {'sent': send_all(state, how_many(args, 20))}
+        out = {'sent': send_all(state, how_many(args, 20)), 'held': held_drafts(state)}
     else:
         raise Oops('Unknown tool: ' + name)
     save(state)
@@ -1334,7 +1457,7 @@ def mcp_reply(message):
     elif method == 'ping':
         result = {}
     elif method == 'tools/list':
-        result = {'tools': [{'name': name, 'description': text, 'inputSchema': {'type': 'object', 'properties': {k: {'type': 'string', 'description': v} for k, v in fields.items()}, 'required': required}} for name, text, fields, required in TOOLS]}
+        result = {'tools': [{'name': name, 'description': text, 'inputSchema': {'type': 'object', 'properties': {k: {'type': 'boolean' if k == 'confirm_unverified' else 'string', 'description': v} for k, v in fields.items()}, 'required': required}} for name, text, fields, required in TOOLS]}
     elif method == 'tools/call':
         params = message.get('params') or {}
         try:
@@ -1415,10 +1538,10 @@ def do_import(state):
     print(REGISTRY_CREDIT)
 
 
-def do_letters(state, limit=20, match=None, everything=False):
+def do_letters(state, limit=20, match=None, everything=False, **target):
     if match is None:
         match = ask('\nWrite to every broker, or only names containing a word? (Enter for every broker)')
-    made = prepare(state, limit, match, everything=everything)
+    made = prepare(state, limit, match, everything=everything, **target)
     if everything and made:
         print('\nYou asked for everything. A platform that gets one of these letters is asked to close your account and delete all of it. Download your data first: run "apps".')
     if not made:
@@ -1438,8 +1561,8 @@ def do_letters(state, limit=20, match=None, everything=False):
     print('\nTip: a separate free address just for this keeps their replies out of your real inbox.')
 
 
-def do_forms(state, limit=10):
-    made = prepare_forms(state, limit)
+def do_forms(state, limit=10, **target):
+    made = prepare_forms(state, limit, **target)
     waiting = [r for r in state['requests'].values() if form_waiting(r)]
     if not waiting:
         print('\nNo form-only brokers waiting. Either you did them all, or run "brokers" first.')
@@ -1451,6 +1574,11 @@ def do_forms(state, limit=10):
 
 
 def do_send(state, limit=20):
+    held = held_drafts(state)
+    for item in held:
+        print(item['ref'], item['reason'])
+    if held and len(held) == len(unsent(state)):
+        return
     password = None if os.environ.get('FDB_SMTP_PASS') or not smtp_host(need_profile(state)) else getpass.getpass('App password for ' + state['profile']['email'] + ' (not saved): ')
     done = send_all(state, limit, password)
     print(('Sent: ' + ', '.join(done) + '\nThe clock is running. They hate that.') if done else 'Nothing is waiting to be sent.')
@@ -1553,13 +1681,13 @@ def menu():
 COMMANDS = [
     ('setup', 'tell it who you are', []), ('brokers', 'download the public list of data brokers', []),
     ('add', 'add one broker by hand', [('name', {}), ('email', {}), ('website', dict(nargs='?', default=''))]),
-    ('letters', 'write deletion letters as drafts', [('--limit', dict(type=int, default=20)), ('--match', dict(default='', help='only brokers whose name contains this text')), ('--everything', dict(action='store_true', help='for a platform you name with --match: ask for all of it, your account included'))]),
+    ('letters', 'write deletion letters as drafts', [('--broker-key', dict(default='')), ('--confirm-unverified', dict(action='store_true')), ('--limit', dict(type=int, default=20)), ('--match', dict(default='', help='only brokers whose name contains this text')), ('--everything', dict(action='store_true', help='for a platform you name with --match: ask for all of it, your account included'))]),
     ('apps', 'social media, shops and big tech: their pages, and how to write to one', [('text', dict(nargs='?', default=''))]),
     ('find', 'look through the broker list by name', [('text', dict(nargs='?', default=''))]),
     ('skip', 'never write to brokers whose name contains this text', [('text', {}), ('--undo', dict(action='store_true', help='stop skipping them'))]),
     ('noid', 'a form demanded your ID: carry the request on without it', [('ref', {})]),
     ('send', 'send the drafts from your own mailbox', [('--limit', dict(type=int, default=20))]),
-    ('forms', 'brokers with no email: their form and your details, ready to paste', [('--limit', dict(type=int, default=10))]),
+    ('forms', 'brokers with no email: their form and your details, ready to paste', [('--broker-key', dict(default='')), ('--confirm-unverified', dict(action='store_true')), ('--limit', dict(type=int, default=10))]),
     ('update-list', '(maintainers) write the bundled brokers.json', [('file', dict(nargs='?', default=str(BUNDLED_LIST))), ('--from', dict(dest='files', action='append', default=[], metavar='KEY=FILE', help='a registry file downloaded by hand, for example or=oregon.csv'))]),
     ('sent', 'record that you sent drafts yourself', [('refs', dict(nargs='+', help='references, or "all"'))]),
     ('reply', 'read a broker reply and get your answer', [('ref', dict(nargs='?', help='the req-... reference; leave out if the reply contains it')), ('file', dict(nargs='?', help='file with the reply text; otherwise paste it'))]),
@@ -1586,7 +1714,7 @@ def do_update_list(args):
 
 def do_find(state, text):
     found = find_brokers(state, text)
-    print(''.join('  ' + broker['name'] + '  <' + (broker['email'] or 'no email, form only') + '>  ' + broker['status'] + '\n' for broker in found['brokers'])
+    print(''.join('  ' + broker['key'] + '  ' + broker['name'] + '  <' + (broker['email'] or 'no email, form only') + '>  ' + broker['status'] + '\n' for broker in found['brokers'])
           + str(found['matching']) + ' brokers match.' + (' Showing the first 50.' if found['matching'] > 50 else ''))
 
 
@@ -1607,6 +1735,8 @@ def do_auto(state, limit, send, read):
     for label, value, page in [('Brokers new to the list: ', done['new_brokers'], None), ('Letters written:         ', done['letters_written'], None), ('Reminders written:       ', done['reminders_written'], None),
                                ('Sent:                    ', len(done['sent']), None), ('Waiting for you to send: ', done['waiting_to_send'], 'send_page'), ('Forms waiting for you:   ', done['forms_waiting'], 'forms_page')]:
         print(label + str(value) + ('   ' + done[page] if page and value else ''))
+    for item in done['held']:
+        print(item['ref'], item['reason'])
     if done['complaints_ready']:
         print('Brokers to complain about: ' + str(done['complaints_ready']) + '   run "chase" to see where')
     print('\n'.join(done['notes']), end='\n' if done['notes'] else '')
@@ -1631,8 +1761,8 @@ def main(argv=None):
     run = {
         'setup': lambda: do_setup(state), 'brokers': lambda: do_import(state), 'chase': lambda: do_chase(state), 'status': lambda: show(status(state)), 'more': lambda: do_more(state),
         'add': lambda: print('Added ' + add_broker(state, args.name, args.email, args.website)),
-        'letters': lambda: do_letters(state, args.limit, args.match, args.everything), 'apps': lambda: show(apps(state, args.text)), 'find': lambda: do_find(state, args.text), 'skip': lambda: do_skip(state, args.text, args.undo),
-        'noid': lambda: do_noid(state, args.ref), 'send': lambda: do_send(state, args.limit), 'forms': lambda: do_forms(state, args.limit),
+        'letters': lambda: do_letters(state, args.limit, args.match, args.everything, broker_key=args.broker_key, confirm_unverified=args.confirm_unverified), 'apps': lambda: show(apps(state, args.text)), 'find': lambda: do_find(state, args.text), 'skip': lambda: do_skip(state, args.text, args.undo),
+        'noid': lambda: do_noid(state, args.ref), 'send': lambda: do_send(state, args.limit), 'forms': lambda: do_forms(state, args.limit, broker_key=args.broker_key, confirm_unverified=args.confirm_unverified),
         'sent': lambda: print('Marked as sent: ' + (', '.join(record_sent(state, args.refs)) or 'nothing')), 'reply': lambda: do_reply(state, args.ref, args.file), 'auto': lambda: do_auto(state, args.limit, args.send, args.inbox), 'inbox': lambda: do_inbox(state),
         'teach': lambda: print('Learned. Rules you taught it: ' + str(teach(state, args.kind, args.phrase)['rules_you_taught']) + '. Run "share" to give them to everyone.'),
         'share': lambda: print('\n'.join(share(state)) or 'Nothing taught yet.'),

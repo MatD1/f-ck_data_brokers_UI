@@ -2,6 +2,76 @@
  "about": "Data brokers that are on no official registry. Each entry needs a name, a privacy email or a privacy page, and a link to evidence that the company sells, rents or shares personal information. Every address here was read on the company's own pages on the date in \"checked\". A company that holds people of one place only lists it in \"only\" (the place names this tool uses, such as \"eu\"), and nobody living elsewhere is made to write to it. Entries are reviewed before they are merged. \"looked_at\" names companies that were checked and not added, with the reason, so nobody checks them twice.",
  "brokers": [
   {
+   "name": "Data Solutions Australia",
+   "website": "https://dsadata.com.au",
+   "evidence": "https://dsadata.com.au/privacy/",
+   "only": [
+    "australia"
+   ],
+   "checked": "2026-12-20",
+   "email": "privacy@dsadata.com.au"
+  },
+  {
+   "name": "List Factory",
+   "website": "https://listfactory.com.au",
+   "evidence": "https://listfactory.com.au/privacy-policy/",
+   "only": [
+    "australia"
+   ],
+   "checked": "2026-12-20",
+   "email": "privacy@listfactory.com.au"
+  },
+  {
+   "name": "Lead Lists",
+   "website": "https://leadlists.com.au",
+   "evidence": "https://leadlists.com.au/privacy-policy/",
+   "only": [
+    "australia"
+   ],
+   "checked": "2026-12-20",
+   "email": "suppression@leadlists.com.au"
+  },
+  {
+   "name": "Experian Australia Marketing Services",
+   "website": "https://www.experian.com.au",
+   "evidence": "https://www.experian.com.au/data-and-marketing/your-data-rights-and-opting-out",
+   "only": [
+    "australia"
+   ],
+   "checked": "2026-12-20",
+   "rights_url": "https://www.experian.com.au/data-and-marketing/consumer-opt-out"
+  },
+  {
+   "name": "smrtr",
+   "website": "https://smrtr.com.au",
+   "evidence": "https://smrtr.com.au/privacy-policy/",
+   "only": [
+    "australia"
+   ],
+   "checked": "2026-12-20",
+   "rights_url": "https://smrtr.com.au/opt-out-form/"
+  },
+  {
+   "name": "Audience Direct",
+   "website": "https://audiencedirect.com.au",
+   "evidence": "https://audiencedirect.com.au/docs/privacy",
+   "only": [
+    "australia"
+   ],
+   "checked": "2026-12-20",
+   "rights_url": "https://audiencedirect.com.au/docs/opt-out"
+  },
+  {
+   "name": "Equifax Australia Marketing Services",
+   "website": "https://www.equifax.com.au",
+   "evidence": "https://www.equifax.com.au/privacy",
+   "only": [
+    "australia"
+   ],
+   "checked": "2026-12-20",
+   "rights_url": "https://www.equifax.com.au/privacy"
+  },
+  {
    "name": "Acxiom Deutschland GmbH",
    "website": "https://www.acxiom.de",
    "rights_url": "https://www.acxiom.de/datenschutzanfragen/",

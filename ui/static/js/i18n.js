@@ -1,6 +1,19 @@
 const STORAGE_KEY = 'fdb_lang';
 
 const EN = {
+  "Brouillon bloqué. La pertinence de ce destinataire pour l’Australie reste à vérifier dans la file d’envoi.": "Draft held. Australian relevance is unverified. Review this recipient in the send queue.",
+  "Brouillon bloqué. Le destinataire a changé. Vérifiez la nouvelle adresse dans la file d’envoi.": "Draft held. The recipient changed. Review the new address in the send queue.",
+  "Brouillon bloqué. Ce courtier est limité à une autre juridiction.": "Draft held. This broker is restricted to another jurisdiction.",
+  "Brouillon bloqué. Adresse absente ou invalide.": "Draft held. The recipient address is missing or invalid.",
+  "Autoriser ce destinataire pour ce brouillon ?": "Authorise this recipient for this draft?",
+  "Autoriser ce destinataire": "Authorise this recipient",
+  "Le prochain envoi SMTP, même automatique, pourra inclure cette lettre.": "The next SMTP send, including an automatic send, may include this letter.",
+  "Confirmez le destinataire sélectionné.": "Confirm the selected recipient.",
+  "Je confirme ce destinataire même si sa pertinence pour l’Australie est incertaine.": "I confirm this recipient even though its relevance to Australia is unverified.",
+  "Source officielle": "Official source",
+  "À confirmer pour l’Australie": "Unverified for Australia",
+  "Toutes les juridictions": "All jurisdictions",
+  "Juridiction du profil": "Profile jurisdiction",
   // Navigation and shell
   "Tableau de bord": "Dashboard",
   "interface locale": "local interface",
@@ -279,7 +292,7 @@ const EN = {
   "Les lettres concernées quitteront la file. Si un suivi est sélectionné, tous les suivis de la même demande seront retirés.": "The selected letters will leave the queue. If a follow-up is selected, all follow-ups for that request will be removed.",
   "Marqué comme envoyé.": "Marked as sent.",
   "Tout marquer ?": "Mark everything?",
-  "Cela marque toutes les lettres initiales comme envoyées et vide la file de réponses/relances. Utilisez cette action seulement si vous avez réellement tout envoyé.": "This marks every initial letter as sent and clears the reply/reminder queue. Use it only if you really sent everything.",
+  "Les brouillons bloqués restent en attente. Les autres lettres et suivis seront marqués comme envoyés. Utilisez cette action seulement si vous avez réellement tout envoyé.": "Held drafts stay queued. Other letters and follow-ups will be marked as sent. Use it only if you really sent everything.",
   "File marquée comme envoyée.": "Queue marked as sent.",
   "Connexion à votre boîte": "Connect to your mailbox",
   "TLS vérifié": "TLS verified",

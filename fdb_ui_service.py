@@ -22,7 +22,7 @@ from pathlib import Path
 
 import fuck_data_brokers as fdb
 
-UI_VERSION = '0.1.1'
+UI_VERSION = '0.1.2'
 
 PLACE_LABELS = {
     'california': 'Californie',
@@ -926,14 +926,6 @@ class UiService:
 
     # ---------------------------------------------------------------- brokers
 
-    def _asked_keys(self, state, forms=False):
-        now = fdb.now()
-        asked = set()
-        for request in state.get('requests', {}).values():
-            if forms or request.get('state') not in ('done', 'no_record') or (request.get('sent_at') or 0) > now - fdb.AGAIN_DAYS * fdb.DAY:
-                asked.add(request.get('broker'))
-        return asked
-
     def _latest_requests(self, state):
         latest, counts = {}, {}
         for ref, request in state.get('requests', {}).items():
@@ -954,16 +946,17 @@ class UiService:
         email = broker.get('email', '')
         form_url = fdb.form_url(broker)
         kind = self._broker_kind(key)
+        reason = fdb.jurisdiction_reason(profile_place, key, broker)
         if not profile_place:
             blocked = 'profile_required'
         elif key in skip:
             blocked = 'skipped'
         elif key in asked:
             blocked = 'already_asked'
+        elif reason:
+            blocked = reason
         elif key.startswith('app-'):
             blocked = 'platform_requires_name'
-        elif profile_place not in broker.get('only', fdb.PLACES):
-            blocked = 'wrong_jurisdiction'
         elif not email and not form_url:
             blocked = 'no_contact'
         else:
@@ -982,6 +975,8 @@ class UiService:
             'source_label': SOURCE_LABELS.get(broker.get('source', ''), broker.get('source', '')),
             'kind': kind,
             'only': broker.get('only', []),
+            'evidence': fdb.web_address(broker.get('evidence')),
+            'jurisdiction_reason': reason,
             'skipped': key in skip,
             'status': status,
             'status_label': self._broker_status_label(status),
@@ -1035,13 +1030,23 @@ class UiService:
         brokers = fdb.usable(state.get('brokers', {}))
         skip = set(state.get('skip', []))
         latest, counts = self._latest_requests(state)
-        asked = self._asked_keys(state)
+        asked = fdb.asked_keys(state)
+        asked_forms = fdb.asked_keys(state, forms=True)
         profile_place = (state.get('profile') or {}).get('place', '')
         base = []
         for key, broker in brokers.items():
             if q and q not in fold(broker.get('name', '')) and q not in fold(broker.get('email', '')):
                 continue
-            base.append(self._broker_row(state, key, broker, latest, counts, skip, asked, profile_place))
+            asked_for_channel = asked if broker.get('email') else asked_forms
+            row = self._broker_row(state, key, broker, latest, counts, skip, asked_for_channel, profile_place)
+            scope = query.get('jurisdiction', '')
+            if scope == 'profile' and profile_place and row['jurisdiction_reason']:
+                continue
+            if scope == 'unverified' and row['jurisdiction_reason'] != 'confirmation_required':
+                continue
+            if scope in fdb.PLACES and scope not in row['only']:
+                continue
+            base.append(row)
         facets = self._broker_facets(base)
         items = base
         if source:
@@ -1114,41 +1119,26 @@ class UiService:
             })
         return {'total': len(items), 'items': items}
 
+    @staticmethod
+    def _target(data):
+        return {'broker_key': _text(data.get('broker_key'), 300),
+                'confirm_unverified': data.get('confirm_unverified') is True}
+
     def preview_generate(self, data):
         state = self.store.read()
         limit = _int(data.get('limit'), 20, 1, 100)
         match = _text(data.get('match'), 200)
         forms = bool(data.get('forms'))
-        items = self._eligible_items(state, limit, match, forms)
+        items = self._eligible_items(state, limit, match, forms, **self._target(data))
         counts = {'eligible': len(items)}
         return {'items': items, 'counts': counts, 'forms': forms}
 
-    def _eligible_items(self, state, limit, match, forms):
+    def _eligible_items(self, state, limit, match, forms, **target):
         profile = state.get('profile')
         if not profile:
             raise UiError("Set up your profile first.", 'profile_required', 409, 'Tell me who you are first: run "setup".')
-        asked = self._asked_keys(state, forms=forms)
-        skipped = set(state.get('skip', []))
-        want = fold(match)
-        place = profile.get('place', '')
         rows = []
-        for key, broker in sorted(state.get('brokers', {}).items(), key=lambda item: fold(item[1].get('name', ''))):
-            if len(rows) >= limit:
-                break
-            if key in asked or key in skipped:
-                continue
-            if want and want not in fold(broker.get('name', '')):
-                continue
-            if key.startswith('app-') and not want:
-                continue
-            if place not in broker.get('only', fdb.PLACES):
-                continue
-            if forms:
-                if broker.get('email') or not fdb.form_url(broker):
-                    continue
-            else:
-                if not broker.get('email'):
-                    continue
+        for key, broker in fdb.eligible_brokers(state, limit, match, forms, **target):
             rows.append({
                 'key': key,
                 'name': broker.get('name', key),
@@ -1169,15 +1159,12 @@ class UiService:
                 raise UiError("“Delete everything” does not apply to forms.", 'everything_forms', 400)
             if not match:
                 raise UiError("“Delete everything” requires naming a platform.", 'everything_requires_name', 400)
-            eligible = self._eligible_items(self.store.read(), limit, match, forms=False)
+            eligible = self._eligible_items(self.store.read(), limit, match, forms=False, **self._target(data))
             if not eligible or any(item['kind'] != 'platform' for item in eligible):
                 raise UiError("“Delete everything” only applies to a platform named explicitly.", 'everything_platform_only', 400)
 
         def action(state):
-            if forms:
-                made = fdb.prepare_forms(state, limit)
-            else:
-                made = fdb.prepare(state, limit, match, everything=everything)
+            made = fdb.prepare(state, limit, match, forms=forms, everything=everything, **self._target(data))
             self._refresh_pages(state)
             return made
 
@@ -1398,6 +1385,10 @@ class UiService:
             row['log'] = list(request.get('log', []))
             row['mail'] = [self._mail_public(item) for item in state.get('mail', []) if item.get('ref') == ref]
             row['draft_available'] = bool(request.get('draft') and Path(request['draft']).is_file())
+            hold = fdb.draft_hold(state, request)
+            if hold:
+                row.update(hold=hold, can_mark_sent=False, mailto=None, gmail_url=None)
+                return row
             row['mailto'] = self._mailto(broker.get('email', ''), request.get('subject', ''), request.get('body', ''))
             row['gmail_url'] = self._gmail(broker.get('email', ''), request.get('subject', ''), request.get('body', ''))
         return row
@@ -1582,36 +1573,20 @@ class UiService:
     # ---------------------------------------------------------------- sending
 
     def _unsent(self, state):
-        requests = state.get('requests', {})
-        brokers = state.get('brokers', {})
-        items = []
-        for ref, request in requests.items():
-            if request.get('state') == 'draft' and request.get('via') != 'form':
-                broker = brokers.get(request.get('broker')) or {}
-                to = broker.get('email', '')
-                if to:
-                    items.append({
-                        'ref': ref,
-                        'label': 'request',
-                        'to': to,
-                        'subject': request.get('subject', ''),
-                        'body': request.get('body', ''),
-                        'broker': broker.get('name') or request.get('broker') or ref,
-                    })
-        for item in state.get('mail', []):
-            request = requests.get(item.get('ref'))
-            if not request:
-                continue
-            broker = brokers.get(request.get('broker')) or {}
-            items.append({
-                'ref': item.get('ref'),
-                'label': item.get('label', 'followup'),
-                'to': item.get('to', ''),
-                'subject': item.get('subject', ''),
-                'body': item.get('body', ''),
-                'broker': broker.get('name') or request.get('broker') or item.get('ref'),
-            })
-        return items
+        return fdb.unsent(state)
+
+    def authorise_draft(self, data):
+        def action(state):
+            ref = _text(data.get('ref'))
+            key = _text(data.get('broker_key'))
+            try:
+                fdb.authorise_draft(state, ref, key, data.get('to'), data.get('confirm'))
+            except fdb.Oops as problem:
+                raise UiError(str(problem), 'review_required', 409) from problem
+            self._refresh_pages(state)
+            return {'ref': ref, 'authorised': True}
+
+        return self.store.mutate(action)
 
     def send_view(self):
         state = self.store.read()
@@ -1619,7 +1594,11 @@ class UiService:
         items = []
         for item in self._unsent(state):
             request = state.get('requests', {}).get(item.get('ref')) or {}
+            hold = item['hold']
             items.append({
+                'hold': hold,
+                'broker_key': request.get('broker'),
+                'can_authorise': hold in ('unverified', 'changed') and not fdb.pending_review(state, item),
                 'id': item.get('ref') + ':' + item.get('label', ''),
                 'ref': item.get('ref'),
                 'label': item.get('label', ''),
@@ -1630,9 +1609,9 @@ class UiService:
                 'body': item.get('body', ''),
                 'request_state': request.get('state', ''),
                 'request_state_label': STATE_LABELS.get(request.get('state'), 'État inconnu'),
-                'sendable': _valid_email(item.get('to', '')),
-                'mailto': self._mailto(item.get('to', ''), item.get('subject', ''), item.get('body', '')),
-                'gmail_url': self._gmail(item.get('to', ''), item.get('subject', ''), item.get('body', '')),
+                'sendable': not hold and _valid_email(item.get('to', '')),
+                'mailto': None if hold else self._mailto(item.get('to', ''), item.get('subject', ''), item.get('body', '')),
+                'gmail_url': None if hold else self._gmail(item.get('to', ''), item.get('subject', ''), item.get('body', '')),
                 'warning': ("Unreviewed broker address. Verify it on the company website and add it yourself before automatic sending."
                             if fdb.pending_review(state, item) else
                             "La demande est clôturée ; vérifiez avant d'envoyer." if request.get('state') in ('done', 'no_record') else ''),
@@ -1675,7 +1654,7 @@ class UiService:
             raise UiError(fdb.SMTP_HELP, 'smtp_host_unknown', 400)
         if not password and not os.environ.get('FDB_SMTP_PASS'):
             raise UiError("Enter an app password for this session. It will not be stored.", 'smtp_password_required', 400)
-        invalid = [item for item in self._unsent(state) if not _valid_email(item.get('to', ''))]
+        invalid = [item for item in self._unsent(state) if not item['hold'] and not _valid_email(item.get('to', ''))]
         if invalid:
             raise UiError("One or more letters have no valid recipient. Fix the queue before sending.", 'invalid_recipient', 409)
 
@@ -1698,6 +1677,7 @@ class UiService:
                 'done': done,
                 'sent': sent_ids,
                 'remaining': len(after),
+                'held': fdb.held_drafts(current),
                 'error': error,
                 'partial': bool(error and sent_ids),
                 'password_used': bool(password or os.environ.get('FDB_SMTP_PASS')),
@@ -1748,7 +1728,7 @@ class UiService:
         limit = _int(data.get('limit'), 10, 1, 100)
 
         def action(state):
-            made = fdb.prepare_forms(state, limit)
+            made = fdb.prepare_forms(state, limit, match=_text(data.get('match'), 200), **self._target(data))
             self._refresh_pages(state)
             return len(made)
 

@@ -459,6 +459,10 @@ class UiHandler(BaseHTTPRequestHandler):
         if path == '/api/forms/generate':
             self._send_json(self.server.service.forms_generate(payload))
             return
+        if path == '/api/send/authorise':
+            self._require_confirm(payload, 'review_required', 'Confirm this recipient for the selected draft.')
+            self._send_json(self.server.service.authorise_draft(payload))
+            return
         if path == '/api/send/smtp':
             self._require_confirm(payload, 'send_not_confirmed', "Confirm sending the letters.")
             self._send_json(self.server.service.send_smtp(payload))
