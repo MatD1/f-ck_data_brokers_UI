@@ -1,6 +1,12 @@
 const STORAGE_KEY = 'fdb_lang';
 
 const EN = {
+  "Confirmez le destinataire sélectionné.": "Confirm the selected recipient.",
+  "Je confirme ce destinataire même si sa pertinence pour l’Australie est incertaine.": "I confirm this recipient even though its relevance to Australia is unverified.",
+  "Source officielle": "Official source",
+  "À confirmer pour l’Australie": "Unverified for Australia",
+  "Toutes les juridictions": "All jurisdictions",
+  "Juridiction du profil": "Profile jurisdiction",
   // Navigation and shell
   "Tableau de bord": "Dashboard",
   "interface locale": "local interface",

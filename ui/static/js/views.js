@@ -221,11 +221,16 @@ export async function profile(root, ctx) {
 
 export async function brokers(root, ctx, params = { params: {} }) {
   const initial = params.params || {};
-  const state = { q: initial.q || '', source: initial.source || '', kind: initial.kind || '', contact: initial.contact || '', status: initial.status || '', sort: 'name', limit: 50, offset: 0 };
+  const state = { jurisdiction: initial.jurisdiction || 'profile', q: initial.q || '', source: initial.source || '', kind: initial.kind || '', contact: initial.contact || '', status: initial.status || '', sort: 'name', limit: 50, offset: 0 };
   let data = null;
   let listHost = el('div', {});
   let pagerHost = el('div', {});
   const search = el('input', { class: 'input search', type: 'search', placeholder: 'Rechercher un nom ou un e-mail…', 'aria-label': 'Rechercher un courtier', value: state.q });
+  const jurisdiction = el('select', { class: 'input', 'aria-label': 'Juridiction' },
+    el('option', { value: 'profile' }, 'Juridiction du profil'),
+    el('option', { value: 'all' }, 'Toutes les juridictions'),
+    el('option', { value: 'australia' }, 'Australie'),
+    el('option', { value: 'unverified' }, 'À confirmer pour l’Australie'));
   const source = el('select', { class: 'input', 'aria-label': 'Source' }, el('option', { value: '' }, 'Toutes les sources'));
   const kind = el('select', { class: 'input', 'aria-label': 'Type' },
     el('option', { value: '' }, 'Tous les types'),
@@ -248,7 +253,7 @@ export async function brokers(root, ctx, params = { params: {} }) {
     el('option', { value: 'refused' }, 'Refus'),
     el('option', { value: 'skipped' }, 'Exclus'));
   const sort = el('select', { class: 'input', 'aria-label': 'Tri' }, el('option', { value: 'name' }, 'Nom A→Z'), el('option', { value: '-name' }, 'Nom Z→A'));
-  const toolbar = el('div', { class: 'toolbar' }, search, el('div', { class: 'filters' }, source, kind, contact, status, sort));
+  const toolbar = el('div', { class: 'toolbar' }, search, el('div', { class: 'filters' }, jurisdiction, source, kind, contact, status, sort));
   const setOptions = (select, rows, allLabel) => {
     const current = select.value;
     select.replaceChildren(el('option', { value: '' }, allLabel), ...rows.map((row) => el('option', { value: row.value }, translate(row.label) + ' (' + row.count + ')')));
@@ -256,12 +261,13 @@ export async function brokers(root, ctx, params = { params: {} }) {
   };
   const load = async () => {
     listHost.replaceChildren(spinner('Chargement des courtiers…'));
-    const query = new URLSearchParams({ limit: state.limit, offset: state.offset, q: state.q, source: state.source, kind: state.kind, contact: state.contact, status: state.status, sort: state.sort });
+    const query = new URLSearchParams({ limit: state.limit, offset: state.offset, q: state.q, jurisdiction: state.jurisdiction, source: state.source, kind: state.kind, contact: state.contact, status: state.status, sort: state.sort });
     data = await api('/api/brokers?' + query.toString());
     setOptions(source, data.facets.sources, 'Toutes les sources');
     setOptions(kind, data.facets.kinds, 'Tous les types');
     setOptions(contact, data.facets.contacts, 'Tous les contacts');
     setOptions(status, data.facets.statuses, 'Tous les statuts');
+    jurisdiction.value = state.jurisdiction;
     source.value = state.source;
     kind.value = state.kind;
     contact.value = state.contact;
@@ -285,13 +291,18 @@ export async function brokers(root, ctx, params = { params: {} }) {
         item.form_url ? el('a', { class: 'btn small ghost', href: item.form_url, target: '_blank', rel: 'noopener noreferrer' }, 'Page / formulaire') : null,
         item.kind === 'platform' && item.export_url ? el('a', { class: 'btn small ghost', href: item.export_url, target: '_blank', rel: 'noopener noreferrer' }, 'Télécharger mes données') : null,
         item.kind === 'platform' && item.delete_url ? el('a', { class: 'btn small ghost', href: item.delete_url, target: '_blank', rel: 'noopener noreferrer' }, 'Supprimer le compte') : null,
-        item.kind === 'platform' && item.email ? button('Écrire', { small: true, kind: 'ghost', onClick: () => openGenerateDialog(ctx, { match: item.name, platform: true, limit: 1 }) }) : null,
+        item.evidence ? el('a', { class: 'btn small ghost', href: item.evidence, target: '_blank', rel: 'noopener noreferrer' }, 'Source officielle') : null,
+        item.blocked_reason === 'confirmation_required' && item.contact !== 'none'
+          ? button('Sélectionner', { small: true, kind: 'ghost', onClick: () => openGenerateDialog(ctx, {
+            brokerKey: item.key, match: item.name, forms: !item.email, platform: item.kind === 'platform' && !!item.email, limit: 1,
+          }) })
+          : item.kind === 'platform' && item.email && !item.jurisdiction_reason ? button('Écrire', { small: true, kind: 'ghost', onClick: () => openGenerateDialog(ctx, { match: item.name, platform: true, limit: 1 }) }) : null,
         el('button', { class: 'btn small ghost', type: 'button', onClick: () => openSkipDialog(ctx, item, !item.skipped) }, item.skipped ? 'Réintégrer' : 'Exclure'))));
     listHost.replaceChildren(el('div', { class: 'list' }, rows));
     pagerHost.replaceChildren(pager(data, state, async (offset) => { state.offset = offset; await load(); }));
   };
   search.addEventListener('input', debounce(() => { state.q = search.value; state.offset = 0; load().catch((error) => showError(listHost, error)); }));
-  for (const [node, key] of [[source, 'source'], [kind, 'kind'], [contact, 'contact'], [status, 'status'], [sort, 'sort']]) {
+  for (const [node, key] of [[jurisdiction, 'jurisdiction'], [source, 'source'], [kind, 'kind'], [contact, 'contact'], [status, 'status'], [sort, 'sort']]) {
     node.addEventListener('change', () => { state[key] = node.value; state.offset = 0; load().catch((error) => showError(listHost, error)); });
   }
   const head = pageHead('Courtiers', 'Recherchez, excluez, puis générez les lettres par lots.', [
@@ -656,6 +667,9 @@ function openGenerateDialog(ctx, defaults = {}) {
   const forms = el('input', { type: 'checkbox', checked: Boolean(defaults.forms) });
   const everything = el('input', { type: 'checkbox' });
   const platform = Boolean(defaults.platform);
+  const confirmTarget = el('input', { type: 'checkbox' });
+  if (defaults.brokerKey) limit.disabled = match.disabled = forms.disabled = true;
+  const target = () => ({ broker_key: defaults.brokerKey, confirm_unverified: confirmTarget.checked });
   const preview = el('div', { class: 'preview' });
   const errorHost = el('div', {});
   const everythingRow = platform ? el('label', { class: 'check danger-check' },
@@ -668,6 +682,8 @@ function openGenerateDialog(ctx, defaults = {}) {
       field('Nombre maximum', limit),
       field('Filtrer par nom', match, 'Même logique que --match du CLI : une sous-chaîne du nom.')),
     el('label', { class: 'check' }, forms, el('span', {}, 'Générer pour les courtiers sans e-mail (formulaires à remplir vous-même).')),
+    defaults.brokerKey ? el('label', { class: 'check danger-check' }, confirmTarget,
+      el('span', {}, 'Je confirme ce destinataire même si sa pertinence pour l’Australie est incertaine.')) : null,
     everythingRow,
     el('div', { class: 'form-actions' }, previewButton),
     errorHost, preview);
@@ -676,7 +692,7 @@ function openGenerateDialog(ctx, defaults = {}) {
     errorHost.replaceChildren();
     try {
       const result = await api('/api/requests/preview', { method: 'POST', body: {
-        limit: Number(limit.value) || 20, match: match.value, forms: forms.checked,
+        ...target(), limit: Number(limit.value) || 20, match: match.value, forms: forms.checked,
       } });
       preview.replaceChildren(
         el('p', {}, plural(result.counts.eligible, 'courtier éligible')),
@@ -692,6 +708,10 @@ function openGenerateDialog(ctx, defaults = {}) {
     actions: [
       { label: 'Annuler', kind: 'ghost' },
       { label: 'Générer', kind: 'primary', onClick: async () => {
+        if (defaults.brokerKey && !confirmTarget.checked) {
+          toast('Confirmez le destinataire sélectionné.', 'warning');
+          return false;
+        }
         if (everything.checked) {
           const ok = await confirmDialog({
             title: 'Tout supprimer, compte inclus ?',
@@ -705,7 +725,7 @@ function openGenerateDialog(ctx, defaults = {}) {
           limit: Number(limit.value) || 20,
           match: match.value,
           forms: forms.checked,
-          everything: everything.checked,
+          ...target(), everything: everything.checked,
         } });
         toast(plural(result.written, 'lettre') + translate(' générée(s).'), result.written ? 'success' : 'info');
         if (result.written) {

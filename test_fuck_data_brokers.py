@@ -98,6 +98,18 @@ class Case(unittest.TestCase):
         with self.assertRaises(fdb.Oops):
             fdb.import_registry(self.state, REGISTRY.split('\n')[0] + '\n' + '\n'.join(REGISTRY.split('\n')[2:5]) + '\n')
 
+    def test_australian_entity_survives_overseas_name_collision(self):
+        overseas = dict(name='Example Broker 7 LLC', email='other@example.com', evidence='https://example.com/privacy')
+        local = dict(overseas, only=['australia'], email='local@example.com')
+        fdb.MORE_LIST.write_text(json.dumps({'brokers': [local, overseas, local]}))
+        gathered, _ = fdb.gather(fetcher=lambda url, known: (REGISTRY, {}))
+        brokers = fdb.usable(gathered['brokers'])
+        self.assertEqual(sum(fdb.name_key(b['name']) == 'example broker 7' for b in brokers.values()), 2)
+        self.assertEqual(brokers['more-au-example-broker-7']['email'], local['email'])
+        self.assertIn('more-example-broker-7', gathered['brokers'])
+        self.assertEqual(fdb.jurisdiction_reason('eu', 'more-au-example-broker-7', local), 'wrong_jurisdiction')
+        self.assertEqual(fdb.jurisdiction_reason('eu', 'more-example-broker-7', overseas), '')
+
     def test_each_place_gets_its_own_law_and_the_letter_carries_no_street_address(self):
         cites = {'california': '1798.105', 'us_other': 'my state of residence', 'quebec': 'section 28.1', 'canada_other': 'Principle 4.3.8', 'eu': 'Article 17(1) of the General Data Protection Regulation',
                  'uk': 'UK General Data Protection Regulation', 'brazil': 'Law No. 13,709/2018', 'australia': 'Privacy Act 1988', 'other': 'your privacy policy'}
@@ -105,6 +117,10 @@ class Case(unittest.TestCase):
             state = {'profile': None, 'brokers': {}, 'requests': {}}
             fdb.set_profile(state, 'Avery Exampleton', 'avery@example.com', 'Sampleville', 'CA', 'USA', place)
             fdb.add_broker(state, 'Example Broker', 'privacy@broker.example.com')
+            if place == 'australia':
+                self.assertEqual(fdb.prepare(state), [])
+                with mock.patch.object(fdb, 'MORE_LIST', self.more):
+                    fdb.take(state, fdb.read_more())
             request = fdb.prepare(state)[0]
             self.assertIn(cite, request['body'], place)
             self.assertIn('This is my own request', request['body'])

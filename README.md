@@ -214,6 +214,16 @@ The letter quotes the law of the place you live. You pick it once, in setup.
 
 **In California?** Use the state's own free service too: [DROP](https://privacy.ca.gov/drop/). One request there reaches every broker registered in California, and they have to check it again at least every 45 days. This tool still covers brokers registered elsewhere, and it reads and answers what brokers write back.
 
+### Australian profiles (UI v0.1.2)
+
+Select Australia in your profile and refresh the bundled list to add the seven entries in `more_brokers.json`. Existing requests, exclusions and manual entries remain in place. **Profile jurisdiction** shows relevant entries. **All jurisdictions** expands the directory without expanding the batch. The Australian default uses explicit `only` metadata, never a domain suffix or name.
+
+Data Solutions Australia, List Factory and Lead Lists have published email routes. Experian Australia Marketing Services, smrtr and Audience Direct have opt-out pages. Equifax Australia Marketing Services links to its privacy policy for manual review. Form preparation creates local instructions only.
+
+For one international or manual entry, choose **Unverified for Australia**, select the recipient and check the confirmation box. In the CLI, use `find` to obtain the key, then add `--broker-key KEY --confirm-unverified` to `letters` or `forms`. MCP tools `fdb_write_letters` and `fdb_forms` accept `broker_key` from `fdb_find_brokers` and boolean `confirm_unverified` after the user confirms. A name filter alone cannot authorise an exception. Platforms still require a name match for letters. Entries limited to other jurisdictions remain excluded. Scheduled generation never opts in. Review any existing drafts separately before sending.
+
+[OAIC APP 7](https://www.oaic.gov.au/privacy/australian-privacy-principles-guidelines/chapter-7-app-7-direct-marketing) covers direct marketing where applicable. A minimal suppression record can help prevent future contact. The 30-day tracking interval is a guide. [OAIC APP 11](https://www.oaic.gov.au/privacy/australian-privacy-principles-guidelines/chapter-11-app-11-security-of-personal-information) calls for reasonable steps to destroy or de-identify information no longer needed for a permitted purpose, subject to exceptions. It provides no unconditional right to erasure.
+
 ## Questions people ask
 
 ### Am I handing my details to brokers who never heard of me?

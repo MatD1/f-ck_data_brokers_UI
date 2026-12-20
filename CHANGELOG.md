@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### UI 0.1.2
+
+- Added seven Australian directory entries with evidence links and separate identities from overseas companies.
+- Added English and French jurisdiction filters and individual confirmation for unverified Australian targets.
+- Unified targeting across previews, email drafts, forms, CLI, MCP and scheduled batches. Form generation now respects the preview name filter.
+- Clarified marketing suppression and conditional destruction or de-identification under APP 7 and APP 11.
+
 ## [1.0.0] - 2026-11-28
 
 ### Added

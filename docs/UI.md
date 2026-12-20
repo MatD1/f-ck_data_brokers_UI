@@ -167,3 +167,9 @@ python -m unittest -v
 ```
 
 Les tests utilisent des dossiers temporaires, des courtiers fictifs et des serveurs SMTP simulés. Aucun message réel n’est envoyé et aucun registre n’est téléchargé.
+
+## Australie (v0.1.2)
+
+Choisissez « Australie » dans le profil puis actualisez la liste intégrée. Le filtre « Juridiction du profil » affiche les sept entrées australiennes. Trois acceptent les demandes par courriel. Les autres renvoient à un formulaire ou, pour Equifax, à la politique de confidentialité.
+
+Pour une entrée manuelle ou internationale sans rattachement vérifié, ouvrez « À confirmer pour l’Australie », sélectionnez un destinataire et cochez la confirmation. Ce choix vaut pour cette demande uniquement. Les lots planifiés restent limités aux entrées australiennes. Une opposition au marketing peut nécessiter de conserver un identifiant minimal. L’effacement ou la désidentification dépend des conditions de l’APP 11.2.

@@ -22,7 +22,7 @@ from pathlib import Path
 
 import fuck_data_brokers as fdb
 
-UI_VERSION = '0.1.1'
+UI_VERSION = '0.1.2'
 
 PLACE_LABELS = {
     'california': 'Californie',
@@ -926,14 +926,6 @@ class UiService:
 
     # ---------------------------------------------------------------- brokers
 
-    def _asked_keys(self, state, forms=False):
-        now = fdb.now()
-        asked = set()
-        for request in state.get('requests', {}).values():
-            if forms or request.get('state') not in ('done', 'no_record') or (request.get('sent_at') or 0) > now - fdb.AGAIN_DAYS * fdb.DAY:
-                asked.add(request.get('broker'))
-        return asked
-
     def _latest_requests(self, state):
         latest, counts = {}, {}
         for ref, request in state.get('requests', {}).items():
@@ -954,16 +946,17 @@ class UiService:
         email = broker.get('email', '')
         form_url = fdb.form_url(broker)
         kind = self._broker_kind(key)
+        reason = fdb.jurisdiction_reason(profile_place, key, broker)
         if not profile_place:
             blocked = 'profile_required'
         elif key in skip:
             blocked = 'skipped'
         elif key in asked:
             blocked = 'already_asked'
+        elif reason:
+            blocked = reason
         elif key.startswith('app-'):
             blocked = 'platform_requires_name'
-        elif profile_place not in broker.get('only', fdb.PLACES):
-            blocked = 'wrong_jurisdiction'
         elif not email and not form_url:
             blocked = 'no_contact'
         else:
@@ -982,6 +975,8 @@ class UiService:
             'source_label': SOURCE_LABELS.get(broker.get('source', ''), broker.get('source', '')),
             'kind': kind,
             'only': broker.get('only', []),
+            'evidence': fdb.web_address(broker.get('evidence')),
+            'jurisdiction_reason': reason,
             'skipped': key in skip,
             'status': status,
             'status_label': self._broker_status_label(status),
@@ -1035,13 +1030,23 @@ class UiService:
         brokers = fdb.usable(state.get('brokers', {}))
         skip = set(state.get('skip', []))
         latest, counts = self._latest_requests(state)
-        asked = self._asked_keys(state)
+        asked = fdb.asked_keys(state)
+        asked_forms = fdb.asked_keys(state, forms=True)
         profile_place = (state.get('profile') or {}).get('place', '')
         base = []
         for key, broker in brokers.items():
             if q and q not in fold(broker.get('name', '')) and q not in fold(broker.get('email', '')):
                 continue
-            base.append(self._broker_row(state, key, broker, latest, counts, skip, asked, profile_place))
+            asked_for_channel = asked if broker.get('email') else asked_forms
+            row = self._broker_row(state, key, broker, latest, counts, skip, asked_for_channel, profile_place)
+            scope = query.get('jurisdiction', '')
+            if scope == 'profile' and profile_place and row['jurisdiction_reason']:
+                continue
+            if scope == 'unverified' and row['jurisdiction_reason'] != 'confirmation_required':
+                continue
+            if scope in fdb.PLACES and scope not in row['only']:
+                continue
+            base.append(row)
         facets = self._broker_facets(base)
         items = base
         if source:
@@ -1114,41 +1119,26 @@ class UiService:
             })
         return {'total': len(items), 'items': items}
 
+    @staticmethod
+    def _target(data):
+        return {'broker_key': _text(data.get('broker_key'), 300),
+                'confirm_unverified': data.get('confirm_unverified') is True}
+
     def preview_generate(self, data):
         state = self.store.read()
         limit = _int(data.get('limit'), 20, 1, 100)
         match = _text(data.get('match'), 200)
         forms = bool(data.get('forms'))
-        items = self._eligible_items(state, limit, match, forms)
+        items = self._eligible_items(state, limit, match, forms, **self._target(data))
         counts = {'eligible': len(items)}
         return {'items': items, 'counts': counts, 'forms': forms}
 
-    def _eligible_items(self, state, limit, match, forms):
+    def _eligible_items(self, state, limit, match, forms, **target):
         profile = state.get('profile')
         if not profile:
             raise UiError("Set up your profile first.", 'profile_required', 409, 'Tell me who you are first: run "setup".')
-        asked = self._asked_keys(state, forms=forms)
-        skipped = set(state.get('skip', []))
-        want = fold(match)
-        place = profile.get('place', '')
         rows = []
-        for key, broker in sorted(state.get('brokers', {}).items(), key=lambda item: fold(item[1].get('name', ''))):
-            if len(rows) >= limit:
-                break
-            if key in asked or key in skipped:
-                continue
-            if want and want not in fold(broker.get('name', '')):
-                continue
-            if key.startswith('app-') and not want:
-                continue
-            if place not in broker.get('only', fdb.PLACES):
-                continue
-            if forms:
-                if broker.get('email') or not fdb.form_url(broker):
-                    continue
-            else:
-                if not broker.get('email'):
-                    continue
+        for key, broker in fdb.eligible_brokers(state, limit, match, forms, **target):
             rows.append({
                 'key': key,
                 'name': broker.get('name', key),
@@ -1169,15 +1159,12 @@ class UiService:
                 raise UiError("“Delete everything” does not apply to forms.", 'everything_forms', 400)
             if not match:
                 raise UiError("“Delete everything” requires naming a platform.", 'everything_requires_name', 400)
-            eligible = self._eligible_items(self.store.read(), limit, match, forms=False)
+            eligible = self._eligible_items(self.store.read(), limit, match, forms=False, **self._target(data))
             if not eligible or any(item['kind'] != 'platform' for item in eligible):
                 raise UiError("“Delete everything” only applies to a platform named explicitly.", 'everything_platform_only', 400)
 
         def action(state):
-            if forms:
-                made = fdb.prepare_forms(state, limit)
-            else:
-                made = fdb.prepare(state, limit, match, everything=everything)
+            made = fdb.prepare(state, limit, match, forms=forms, everything=everything, **self._target(data))
             self._refresh_pages(state)
             return made
 
@@ -1748,7 +1735,7 @@ class UiService:
         limit = _int(data.get('limit'), 10, 1, 100)
 
         def action(state):
-            made = fdb.prepare_forms(state, limit)
+            made = fdb.prepare_forms(state, limit, match=_text(data.get('match'), 200), **self._target(data))
             self._refresh_pages(state)
             return len(made)
 
