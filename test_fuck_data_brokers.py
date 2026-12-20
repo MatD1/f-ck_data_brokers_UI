@@ -218,6 +218,73 @@ class Case(unittest.TestCase):
             self.assertNotIn(fdb.classify(text), ('done', 'no_record'), text)
         self.assertEqual(fdb.classify('Your information has been deleted.'), 'done')
 
+    def platform_fixture(self):
+        self.person('australia')
+        self.state['brokers'] = {
+            'app-example': {'name': 'Example', 'email': '', 'rights_url': 'https://example.com/form'},
+            'app-example-two': {'name': 'Example Two', 'email': '', 'rights_url': 'https://example.org/form'},
+        }
+        fdb.save(self.state)
+
+    def test_cli_platform_form_requires_exact_key_and_au_confirmation(self):
+        self.platform_fixture()
+        with contextlib.redirect_stdout(io.StringIO()):
+            for flags in ([], ['--confirm-unverified'], ['--broker-key', 'app-example']):
+                fdb.main(['forms', *flags])
+                self.assertFalse(fdb.load()['requests'])
+            fdb.main(['forms', '--broker-key', 'app-example', '--confirm-unverified'])
+        self.assertEqual([r['broker'] for r in fdb.load()['requests'].values()], ['app-example'])
+
+    def test_mcp_platform_form_by_key_only(self):
+        self.platform_fixture()
+        for args in ({}, {'broker_key': 'app-example'}, {'confirm_unverified': True},
+                     {'broker_key': 'app-ex', 'confirm_unverified': True}):
+            self.assertEqual(fdb.call_tool('fdb_forms', args)['forms'], [])
+        result = fdb.call_tool('fdb_forms', {'broker_key': 'app-example', 'confirm_unverified': True})
+        self.assertEqual([item['broker'] for item in result['forms']], ['Example'])
+        self.state['profile']['place'] = 'eu'
+        self.assertFalse(fdb.prepare_forms(self.state))
+        self.assertEqual(fdb.prepare_forms(self.state, broker_key='app-example')[0]['broker'], 'app-example')
+
+    def test_legacy_first_contact_held_across_senders(self):
+        self.person()
+        draft = fdb.prepare(self.state, 1)[0]
+        self.state['profile']['place'] = 'australia'
+        fdb.save(self.state)
+        before = json.dumps(draft, sort_keys=True)
+        with mock.patch.object(fdb, 'smtp_send') as send, mock.patch.dict(os.environ, FDB_SMTP_PASS='test'), \
+                mock.patch.object(fdb, 'load_brokers', return_value={'new': 0}):
+            self.assertEqual(fdb.send_all(self.state), [])
+            self.assertEqual(fdb.routine(self.state, send=True)['held'][0]['ref'], draft['ref'])
+            self.assertEqual(fdb.call_tool('fdb_send', {})['sent'], [])
+            with contextlib.redirect_stdout(io.StringIO()):
+                fdb.main(['send'])
+            send.assert_not_called()
+        self.assertEqual(fdb.record_sent(self.state, ['all']), [])
+        self.assertEqual(json.dumps(draft, sort_keys=True), before)
+        self.assertEqual(fdb.load()['requests'][draft['ref']], draft)
+        self.assertNotIn('mailto:', Path(fdb.write_send_page(self.state)).read_text(encoding='utf-8'))
+
+    def test_mixed_au_queue_and_followup(self):
+        self.person('australia')
+        self.state['brokers']['ca-1']['only'] = ['australia']
+        local = fdb.prepare(self.state, 1)[0]
+        approved = fdb.prepare(self.state, broker_key='ca-2', confirm_unverified=True)[0]
+        held = fdb.prepare(self.state, broker_key='ca-3', confirm_unverified=True)[0]
+        held['recipient_approval'] = approved['recipient_approval']
+        self.assertTrue(fdb.draft_hold(self.state, held))
+        held.pop('recipient_approval')
+        held.pop('draft_to')
+        with mock.patch.object(fdb, 'smtp_send', side_effect=lambda profile, items, password, accepted:
+                               [accepted(item) for item in items]):
+            self.assertEqual(fdb.send_all(self.state), [local['ref'], approved['ref']])
+            approved['due_at'] = fdb.now() - fdb.DAY
+            fdb.chase(self.state)
+            self.assertEqual(len(self.state['mail']), 1)
+            self.assertEqual(self.state['mail'][0]['ref'], approved['ref'])
+            self.assertEqual(len(fdb.send_all(self.state)), 1)
+        self.assertEqual(held['state'], 'draft')
+
     def test_security_mcp_added_broker_requires_personal_review(self):
         fdb.set_profile(self.state, 'Avery Exampleton', 'avery@gmail.com', '', '', '', 'other')
         key = fdb.add_broker(self.state, 'Example Broker', 'privacy@broker.example.com', needs_review=True)
@@ -848,12 +915,36 @@ class Case(unittest.TestCase):
             if not source['url']:
                 self.assertRegex(bundled['sources'][source['key']]['captured'], r'^\d{4}-\d\d-\d\d$', 'a hand-refreshed registry says when it was taken')
         self.assertGreater(len(fdb.usable(bundled['brokers'])), 100)
+        self.check_broker_schema(bundled)
+
+    def check_broker_schema(self, bundled):
         for key, broker in bundled['brokers'].items():
             self.assertRegex(key, r'^(ca-\d+|or-[a-z]+-\d+|tx-\d+|more-[a-z0-9-]+|app-[a-z0-9-]+)$')
-            self.assertEqual(sorted(k for k in broker if k not in ('same_as', 'delete_url', 'export_url', 'only')), ['email', 'name', 'rights_url', 'source', 'website'])
+            self.assertEqual(sorted(k for k in broker if k not in ('same_as', 'delete_url', 'export_url', 'only', 'evidence')), ['email', 'name', 'rights_url', 'source', 'website'])
+            if 'evidence' in broker:
+                url = urllib.parse.urlsplit(broker['evidence'])
+                self.assertIn(url.scheme, ('http', 'https'))
+                self.assertTrue(url.hostname)
+                self.assertEqual(fdb.web_address(broker['evidence']), broker['evidence'])
             if 'same_as' in broker:
                 self.assertIn(broker['same_as'], bundled['brokers'])
                 self.assertNotIn('same_as', bundled['brokers'][broker['same_as']], 'a duplicate points at a real entry, never at another duplicate')
+
+    def test_regeneration_with_optional_evidence_offline(self):
+        target = Path(self.folder.name, 'regenerated.json')
+        with mock.patch.object(fdb, 'MORE_LIST', self.more), mock.patch.object(fdb, 'APPS_LIST', self.platforms), \
+                mock.patch.object(fdb, 'SOURCES', [dict(source, least=1) for source in fdb.SOURCES]), \
+                mock.patch.object(fdb, 'fetch', return_value=(REGISTRY, {})), \
+                mock.patch.object(fdb.urllib.request, 'urlopen', side_effect=AssertionError('offline')):
+            report = fdb.write_list(target)
+            self.assertFalse(report['problems'])
+            data = json.loads(target.read_text(encoding='utf-8'))
+            self.check_broker_schema(data)
+            self.assertNotIn('evidence', data['brokers']['ca-1'])
+            local = data['brokers']['more-au-lead-lists']
+            self.assertEqual(local['only'], ['australia'])
+            self.assertEqual(local['evidence'], 'https://leadlists.com.au/privacy-policy/')
+            self.assertFalse(fdb.write_list(target)['new'])
 
     def test_only_a_registry_whose_website_allows_it_is_fetched_by_the_program(self):
         allowed = [source['key'] for source in fdb.SOURCES if source['url']]

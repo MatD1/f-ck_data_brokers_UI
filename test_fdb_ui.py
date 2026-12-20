@@ -260,6 +260,38 @@ class ServiceCase(unittest.TestCase):
         self.assertEqual(fdb.call_tool('fdb_write_letters', {'match': 'Example Broker'})['written'], 0)
         self.assertEqual(fdb.call_tool('fdb_write_letters', {'broker_key': key, 'confirm_unverified': True})['written'], 1)
 
+    def test_held_draft_review_is_bound_to_current_address(self):
+        self.person()
+        key = self.add()
+        ref = self.generate()['letters'][0]['ref']
+        self.person('australia')
+        request = fdb.load()['requests'][ref]
+        path = Path(request['draft'])
+        original = path.read_bytes()
+        item = self.service.send_view()['items'][0]
+        self.assertEqual(item['hold'], 'unverified')
+        self.assertFalse(item['sendable'])
+        self.assertFalse(item['mailto'])
+        self.assertFalse(self.service.get_request(ref)['gmail_url'])
+        approval = dict(ref=ref, broker_key=key, to=item['to'], confirm=True)
+        for invalid in (dict(confirm='true'), dict(broker_key='other'), dict(ref='other')):
+            with self.assertRaises(fdb_ui_service.UiError):
+                self.service.authorise_draft({**approval, **invalid})
+        self.service.authorise_draft(approval)
+        self.assertTrue(self.service.send_view()['items'][0]['sendable'])
+        self.service.store.mutate(lambda state: state['brokers'][key].update(email='new@example.com'))
+        changed = self.service.send_view()['items'][0]
+        self.assertEqual(changed['hold'], 'changed')
+        with self.assertRaises(fdb_ui_service.UiError):
+            self.service.authorise_draft(approval)
+        with mock.patch.object(fdb, 'smtp_send') as sender:
+            self.assertEqual(fdb.send_all(fdb.load()), [])
+            sender.assert_not_called()
+        self.service.authorise_draft(dict(approval, to=changed['to']))
+        self.assertTrue(self.service.send_view()['items'][0]['sendable'])
+        self.assertEqual(path.read_bytes(), original)
+        self.assertEqual(fdb.load()['requests'][ref]['body'], request['body'])
+
     def test_australian_profile_letter_and_regulator(self):
         result = self.service.save_profile({
             'name': 'Avery Exampleton', 'email': 'avery@example.com',

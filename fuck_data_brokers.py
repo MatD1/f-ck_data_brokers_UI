@@ -604,11 +604,72 @@ def gmail_link(to, subject, body):
     return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + urllib.parse.quote(to) + '&su=' + urllib.parse.quote(subject) + '&body=' + urllib.parse.quote(body)
 
 
+HOLD_MESSAGES = {
+    'unverified': 'Draft held. Australian relevance is unverified. Review this recipient in the send queue.',
+    'changed': 'Draft held. The recipient changed. Review the new address in the send queue.',
+    'excluded': 'Draft held. This broker is restricted to another jurisdiction.',
+    'invalid': 'Draft held. The recipient address is missing or invalid.',
+}
+
+
+def recipient_binding(request, address):
+    return {'ref': request['ref'], 'broker': request['broker'], 'to': address}
+
+
+def draft_hold(state, request, address=None):
+    """Check first contact against the actual queue destination, including pre-0.1.2 drafts."""
+    if request.get('state') != 'draft' or request.get('via') == 'form':
+        return ''
+    if ((state.get('profile') or {}).get('place') != 'australia'
+            and request.get('law') != 'au_privacy' and not request.get('recipient_approval')):
+        return ''
+    key = request['broker']
+    broker = state['brokers'].get(key, {})
+    if address is None:
+        address = broker.get('email', '')
+    if not isinstance(address, str) or not email_domain(address) or address != address.strip():
+        return 'invalid'
+    reason = jurisdiction_reason('australia', key, broker)
+    if reason == 'wrong_jurisdiction':
+        return 'excluded'
+    approval = request.get('recipient_approval')
+    if approval == recipient_binding(request, address):
+        return ''
+    if approval or request.get('draft_to', address) != address:
+        return 'changed'
+    return 'unverified' if reason else ''
+
+
+def authorise_draft(state, ref, key, address, confirm):
+    request = state['requests'].get(ref)
+    broker = state['brokers'].get(key, {})
+    if (confirm is not True or not request or request['broker'] != key or broker.get('email') != address
+            or broker.get('needs_review') or draft_hold(state, request, address) not in ('unverified', 'changed')):
+        raise Oops('Review the current draft and verify its recipient before confirming.')
+    request['recipient_approval'] = recipient_binding(request, address)
+    log(request, 'Recipient approved for this request only.')
+
+
 def unsent(state):
     """Every email waiting to go: first letters, then answers, reminders and final notices."""
-    items = [{'ref': r['ref'], 'label': 'request', 'to': state['brokers'][r['broker']]['email'], 'subject': r['subject'], 'body': r['body'], 'broker': state['brokers'][r['broker']]['name']}
-             for r in state['requests'].values() if r['state'] == 'draft' and r.get('via') != 'form']
-    return items + [dict(item, broker=state['brokers'][state['requests'][item['ref']]['broker']]['name']) for item in state.get('mail', []) if item['ref'] in state['requests']]
+    items = []
+    for ref, request in state['requests'].items():
+        if request.get('state') == 'draft' and request.get('via') != 'form':
+            broker = state['brokers'].get(request['broker'], {})
+            items.append({'ref': ref, 'label': 'request', 'to': broker.get('email') or '',
+                          'subject': request.get('subject', ''), 'body': request.get('body', '')})
+    items.extend(dict(item) for item in state.get('mail', []) if item['ref'] in state['requests'])
+    for item in items:
+        request = state['requests'][item['ref']]
+        broker = state['brokers'].get(request['broker'], {})
+        item['broker'] = broker.get('name') or request['broker']
+        item['hold'] = draft_hold(state, request, item.get('to', ''))
+    return items
+
+
+def held_drafts(state):
+    return [{'ref': item['ref'], 'reason': HOLD_MESSAGES[item['hold']]}
+            for item in unsent(state) if item['hold']]
 
 
 def write_send_page(state):
@@ -617,6 +678,11 @@ def write_send_page(state):
     cards, e = [], html.escape
     for item in unsent(state):
         to, subject, body = item['to'], item['subject'], item['body']
+        hold = item['hold']
+        if hold:
+            cards.append('<section><h2>' + e(item['broker']) + ' ' + e(item['ref']) + '</h2><p>'
+                         + e(HOLD_MESSAGES[hold]) + '</p><p>' + e(to) + '</p><pre>' + e(body) + '</pre></section>')
+            continue
         link, paste = mail_link(to, subject, body)
         kind = '' if item['label'] == 'request' else ' <small>' + e(item['label'].replace('-', ' ').replace('_', ' ')) + '</small>'
         cards.append('<section><h2>' + e(item['broker']) + ' <small>' + e(item['ref']) + '</small>' + kind + '</h2>'
@@ -764,7 +830,9 @@ def eligible_brokers(state, limit, match='', forms=False, broker_key='', confirm
             break
         if broker.get('same_as') or key in asked or key in skipped or (broker_key and key != broker_key):
             continue
-        if want not in match_name(broker['name']) or (key.startswith('app-') and not want):
+        if want not in match_name(broker['name']):
+            continue
+        if key.startswith('app-') and not (want or (forms and key == broker_key)):
             continue
         reason = jurisdiction_reason(place, key, broker)
         if reason == 'wrong_jurisdiction':
@@ -787,6 +855,10 @@ def prepare(state, limit=20, match='', forms=False, everything=False, broker_key
         ref = new_ref()
         subject, body = (LAW_NAME[law] + ' [' + ref + ']', form_text(profile, law, ref)) if forms else first_letter(profile, broker, law, ref, everything if key.startswith('app-') else None)
         request = {'ref': ref, 'broker': key, 'law': law, 'state': 'draft', 'subject': subject, 'body': body, 'sent_at': 0, 'due_at': 0, 'answers': []}
+        if not forms and profile['place'] == 'australia':
+            request['draft_to'] = broker['email']
+            if broker_key == key and confirm_unverified is True:
+                request['recipient_approval'] = recipient_binding(request, broker['email'])
         request.update({'via': 'form'} if forms else {'draft': write_draft(profile, broker['email'], subject, body, ref, 'request')})
         log(request, 'Form sheet written.' if forms else 'Letter written.')
         state['requests'][ref] = request
@@ -848,6 +920,7 @@ def queue(state, profile, broker, ref, label, subject, body):
 
 def mark_sent(state, refs):
     done = []
+    refs = [ref for ref in refs if not draft_hold(state, state['requests'].get(ref, {}))]
     state['mail'] = [item for item in state.get('mail', []) if item['ref'] not in refs]
     for ref in refs:
         request = state['requests'].get(ref)
@@ -870,12 +943,16 @@ def send_all(state, limit=20, password=None):
     if limit < 0:
         raise Oops('A send limit cannot be negative. Nothing was sent.')
     profile = need_profile(state)
-    waiting, done = unsent(state), []
+    done = []
+    waiting = [item for item in unsent(state) if not item['hold']]
     held = [i for i in waiting if pending_review(state, i)]
     items = [i for i in waiting if not pending_review(state, i)]
     items = [i for i in items if i['label'] != 'request'] + [i for i in items if i['label'] == 'request'][:limit]
     if held and not items:
         raise Oops('Unreviewed broker addresses are held back. Verify the address on the company website and add it yourself in the UI or CLI before automatic sending.')
+
+    if not items:
+        return []
 
     def accepted(item):
         if item['label'] == 'request':
@@ -1254,11 +1331,12 @@ def routine(state, limit=20, send=False, read=False):
     chased = chase(state)
     done['reminders_written'], done['complaints_ready'] = len(chased['reminders']), len(chased['complaints'])
     done['waiting_to_send'], done['send_page'], done['forms_page'] = len(unsent(state)), write_send_page(state), write_forms_page(state)
+    done['held'] = held_drafts(state)
     if send:
         if not os.environ.get('FDB_SMTP_PASS'):
             done['notes'].append('Nothing was sent: set FDB_SMTP_PASS to your app password to send on a schedule, or open the send page.')
         else:
-            done['sent'] = send_all(state, max(limit, 20))  # letters already waiting go out whatever today's limit for new ones
+            done['sent'] = send_all(state, max(limit, 20))
             done['waiting_to_send'] = len(unsent(state))
     return done
 
@@ -1305,7 +1383,8 @@ TOOLS = [
 
 def record_sent(state, refs):
     if refs == ['all']:
-        refs, state['mail'] = [r['ref'] for r in state['requests'].values() if r['state'] == 'draft' and r.get('via') != 'form'], []
+        refs = [r['ref'] for r in state['requests'].values() if r['state'] == 'draft' and r.get('via') != 'form']
+        state['mail'] = [item for item in state.get('mail', []) if draft_hold(state, state['requests'].get(item['ref'], {}))]
     return mark_sent(state, refs)
 
 
@@ -1358,7 +1437,7 @@ def _call_tool(name, args):
     elif name == 'fdb_send':
         if not os.environ.get('FDB_SMTP_PASS'):
             raise Oops('Sending from here needs FDB_SMTP_PASS set to an app password, which only the person can create. Without it, give them the send page: ' + write_send_page(state))
-        out = {'sent': send_all(state, how_many(args, 20))}
+        out = {'sent': send_all(state, how_many(args, 20)), 'held': held_drafts(state)}
     else:
         raise Oops('Unknown tool: ' + name)
     save(state)
@@ -1495,6 +1574,11 @@ def do_forms(state, limit=10, **target):
 
 
 def do_send(state, limit=20):
+    held = held_drafts(state)
+    for item in held:
+        print(item['ref'], item['reason'])
+    if held and len(held) == len(unsent(state)):
+        return
     password = None if os.environ.get('FDB_SMTP_PASS') or not smtp_host(need_profile(state)) else getpass.getpass('App password for ' + state['profile']['email'] + ' (not saved): ')
     done = send_all(state, limit, password)
     print(('Sent: ' + ', '.join(done) + '\nThe clock is running. They hate that.') if done else 'Nothing is waiting to be sent.')
@@ -1651,6 +1735,8 @@ def do_auto(state, limit, send, read):
     for label, value, page in [('Brokers new to the list: ', done['new_brokers'], None), ('Letters written:         ', done['letters_written'], None), ('Reminders written:       ', done['reminders_written'], None),
                                ('Sent:                    ', len(done['sent']), None), ('Waiting for you to send: ', done['waiting_to_send'], 'send_page'), ('Forms waiting for you:   ', done['forms_waiting'], 'forms_page')]:
         print(label + str(value) + ('   ' + done[page] if page and value else ''))
+    for item in done['held']:
+        print(item['ref'], item['reason'])
     if done['complaints_ready']:
         print('Brokers to complain about: ' + str(done['complaints_ready']) + '   run "chase" to see where')
     print('\n'.join(done['notes']), end='\n' if done['notes'] else '')

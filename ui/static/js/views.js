@@ -395,6 +395,7 @@ async function requestDetail(root, ctx, ref) {
     metaItem('Voie', data.via === 'form' ? 'Formulaire' : 'E-mail'),
     metaItem('Fichier .eml', data.draft_available ? 'Disponible' : data.via === 'form' ? 'Non applicable' : 'Absent'));
   const warnings = [];
+  if (data.hold) warnings.push(holdReason(data.hold));
   if (data.pending_followup) warnings.push("Une réponse ou une relance est encore dans la file d'envoi : l'état « réponse préparée » ne signifie pas qu'elle a été envoyée.");
   if (data.notice_date && data.pending_followup) warnings.push("L'échéance de 7 jours de la mise en demeure court depuis sa rédaction, pas depuis son envoi.");
   if (data.via === 'form' && !data.broker.email) warnings.push("Ce courtier n'a pas d'adresse e-mail : une relance par e-mail est impossible. Vérifiez la page du formulaire et la procédure de plainte.");
@@ -488,15 +489,42 @@ export async function send(root, ctx, params) {
   render();
 }
 
+function holdReason(code) {
+  return translate({
+    unverified: 'Brouillon bloqué. La pertinence de ce destinataire pour l’Australie reste à vérifier dans la file d’envoi.',
+    changed: 'Brouillon bloqué. Le destinataire a changé. Vérifiez la nouvelle adresse dans la file d’envoi.',
+    excluded: 'Brouillon bloqué. Ce courtier est limité à une autre juridiction.',
+    invalid: 'Brouillon bloqué. Adresse absente ou invalide.',
+  }[code]);
+}
+
+async function approveRecipient(ctx, item) {
+  const ok = await confirmDialog({
+    title: 'Autoriser ce destinataire pour ce brouillon ?',
+    message: item.broker + ' <' + item.to + '> · ' + item.ref + ' — ' +
+      translate('Le prochain envoi SMTP, même automatique, pourra inclure cette lettre.'),
+    confirmLabel: 'Autoriser ce destinataire',
+  });
+  if (!ok) return;
+  try {
+    await api('/api/send/authorise', { method: 'POST', body: {
+      ref: item.ref, broker_key: item.broker_key, to: item.to, confirm: true,
+    } });
+    await ctx.refresh();
+  } catch (error) { toast(errorText(error), 'error'); }
+}
+
 function queueView(data, selected, ctx, render) {
   if (!data.items.length) return emptyState('Rien à envoyer', 'Toutes les lettres et tous les suivis sont partis.');
   const rowFor = (item) => {
-    const checkbox = el('input', { type: 'checkbox', checked: selected.has(item.id), 'aria-label': 'Sélectionner ' + item.ref });
+    const checkbox = el('input', { type: 'checkbox', checked: selected.has(item.id), disabled: !item.sendable, 'aria-label': 'Sélectionner ' + item.ref });
     checkbox.addEventListener('change', () => { if (checkbox.checked) selected.add(item.id); else selected.delete(item.id); });
     return el('section', { class: 'send-card' },
       el('div', { class: 'send-head' },
         el('label', { class: 'check' }, checkbox, el('span', {}, item.label_text)),
         el('div', { class: 'send-meta' }, el('strong', {}, item.broker), el('span', { class: 'mono muted' }, item.to || 'destinataire absent'), el('span', { class: 'mono muted' }, item.ref))),
+      item.hold ? alertBox('warning', holdReason(item.hold)) : null,
+      item.can_authorise ? button('Autoriser ce destinataire', { kind: 'primary', onClick: () => approveRecipient(ctx, item) }) : null,
       item.warning ? alertBox('warning', item.warning) : null,
       item.mailto && item.mailto.too_long ? alertBox('warning', 'Cette lettre est trop longue pour certains liens mail ; utilisez Copier la lettre.') : null,
       item.request_state ? el('p', { class: 'muted small' }, translate('État de la demande : ') + translate(item.request_state_label)) : null,
@@ -523,7 +551,7 @@ function queueView(data, selected, ctx, render) {
       button('Marquer la sélection envoyée', { kind: 'primary', small: true, onClick: markSelected }),
       button('Tout marquer comme envoyé', {
         kind: 'ghost', small: true, onClick: async () => {
-          const ok = await confirmDialog({ title: 'Tout marquer ?', message: 'Cela marque toutes les lettres initiales comme envoyées et vide la file de réponses/relances. Utilisez cette action seulement si vous avez réellement tout envoyé.', confirmLabel: 'Tout marquer', danger: true });
+          const ok = await confirmDialog({ title: 'Tout marquer ?', message: 'Les brouillons bloqués restent en attente. Les autres lettres et suivis seront marqués comme envoyés. Utilisez cette action seulement si vous avez réellement tout envoyé.', confirmLabel: 'Tout marquer', danger: true });
           if (!ok) return;
           try {
             await api('/api/requests/mark-sent', { method: 'POST', body: { all: true, confirm: true } });
@@ -570,9 +598,11 @@ function smtpView(data, ctx, render, lastResult) {
       sendButton.textContent = translate('Envoyer les lettres');
     }
   } });
-  const disabled = smtp.offline || !smtp.known;
+  const held = data.items.filter(item => item.hold);
+  const disabled = smtp.offline || !smtp.known || !data.items.some(item => item.sendable);
   sendButton.disabled = disabled;
   return el('div', { class: 'stack' },
+    held.map(item => alertBox('warning', item.ref + ' · ' + holdReason(item.hold))),
     el('div', { class: 'two-col' },
       card(
         el('div', { class: 'card-head' }, el('h2', {}, 'Connexion à votre boîte'), el('span', { class: 'muted small' }, 'TLS vérifié')),

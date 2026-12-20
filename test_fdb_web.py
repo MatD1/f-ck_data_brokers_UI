@@ -100,7 +100,26 @@ class FlaskCase(unittest.TestCase):
     def test_confirmation_requires_json_boolean(self):
         for value in ('false', 'true', 1, [], {}):
             self.assertEqual(self.request('POST', '/api/send/smtp', {'confirm': value})[0], 400)
+            self.assertEqual(self.request('POST', '/api/send/authorise', {'confirm': value})[0], 400)
         self.assertEqual(self.request('POST', '/api/inbox', {'confirm': 'false'})[0], 400)
+
+    def test_smtp_review_requires_authenticated_recipient_confirmation(self):
+        state = fdb.load()
+        fdb.set_profile(state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'other')
+        key = fdb.add_broker(state, 'Example', 'privacy@example.com')
+        draft = fdb.prepare(state)[0]
+        state['profile']['place'] = 'australia'
+        fdb.save(state)
+        data = dict(ref=draft['ref'], broker_key=key, to='privacy@example.com', confirm=True)
+        endpoint = '/api/send/authorise'
+        self.assertEqual(self.request('POST', endpoint, data, token=False)[0], 401)
+        with mock.patch.dict(os.environ, FDB_SMTP_HOST='smtp.example.com'), mock.patch.object(fdb, 'smtp_send') as sender:
+            status, response = self.request('POST', '/api/send/smtp', {'confirm': True, 'password': 'test'})
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(response)['held'][0]['ref'], draft['ref'])
+            self.assertEqual(self.request('POST', endpoint, data)[0], 200)
+            self.assertTrue(json.loads(self.request('GET', '/api/send')[1])['items'][0]['sendable'])
+            sender.assert_not_called()
 
     def test_mail_write_failure_is_sanitised(self):
         with mock.patch('fdb_ui_service.os.replace', side_effect=OSError('private test path')):

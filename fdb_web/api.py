@@ -135,6 +135,13 @@ def send_view():
     return jsonify(svc().send_view())
 
 
+@bp.post('/send/authorise')
+def authorise_draft():
+    data = payload()
+    confirm(data, 'review_required', 'Confirm this recipient for the selected draft.')
+    return jsonify(svc().authorise_draft(data))
+
+
 @bp.post('/send/smtp')
 def send_smtp():
     data = payload()

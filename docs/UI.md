@@ -172,4 +172,10 @@ Les tests utilisent des dossiers temporaires, des courtiers fictifs et des serve
 
 Choisissez « Australie » dans le profil puis actualisez la liste intégrée. Le filtre « Juridiction du profil » affiche les sept entrées australiennes. Trois acceptent les demandes par courriel. Les autres renvoient à un formulaire ou, pour Equifax, à la politique de confidentialité.
 
-Pour une entrée manuelle ou internationale sans rattachement vérifié, ouvrez « À confirmer pour l’Australie », sélectionnez un destinataire et cochez la confirmation. Ce choix vaut pour cette demande uniquement. Les lots planifiés restent limités aux entrées australiennes. Une opposition au marketing peut nécessiter de conserver un identifiant minimal. L’effacement ou la désidentification dépend des conditions de l’APP 11.2.
+Pour une entrée manuelle ou internationale sans rattachement vérifié, ouvrez « À confirmer pour l’Australie », sélectionnez un destinataire et cochez la confirmation. Ce choix vaut pour cette demande uniquement. Pour un formulaire de plateforme, la clé exacte suffit pour la sélection dans le CLI et MCP. La confirmation reste nécessaire pour un destinataire non vérifié.
+
+La restriction aux entrées australiennes concerne les **nouvelles demandes planifiées**. Les relances et réponses restent possibles pour les demandes déjà envoyées, y compris celles adressées à des destinataires internationaux autorisés individuellement.
+
+Dans **Envoi → File d’envoi**, vérifiez le courtier, l’adresse, la référence et le contenu de chaque brouillon bloqué. Cliquez sur **Autoriser ce destinataire** et confirmez. Cette autorisation concerne uniquement cette demande, ce courtier et cette adresse. Tout changement d’adresse impose une nouvelle vérification. Les contrôles de vérification des adresses restent applicables. La confirmation conserve le fichier original et permet le prochain envoi SMTP, y compris automatique. Les anciens fichiers exportés restent indépendants de ces contrôles.
+
+Une opposition au marketing peut nécessiter de conserver un identifiant minimal. L’effacement ou la désidentification dépend des conditions de l’APP 11.2.

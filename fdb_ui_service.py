@@ -1385,6 +1385,10 @@ class UiService:
             row['log'] = list(request.get('log', []))
             row['mail'] = [self._mail_public(item) for item in state.get('mail', []) if item.get('ref') == ref]
             row['draft_available'] = bool(request.get('draft') and Path(request['draft']).is_file())
+            hold = fdb.draft_hold(state, request)
+            if hold:
+                row.update(hold=hold, can_mark_sent=False, mailto=None, gmail_url=None)
+                return row
             row['mailto'] = self._mailto(broker.get('email', ''), request.get('subject', ''), request.get('body', ''))
             row['gmail_url'] = self._gmail(broker.get('email', ''), request.get('subject', ''), request.get('body', ''))
         return row
@@ -1569,36 +1573,20 @@ class UiService:
     # ---------------------------------------------------------------- sending
 
     def _unsent(self, state):
-        requests = state.get('requests', {})
-        brokers = state.get('brokers', {})
-        items = []
-        for ref, request in requests.items():
-            if request.get('state') == 'draft' and request.get('via') != 'form':
-                broker = brokers.get(request.get('broker')) or {}
-                to = broker.get('email', '')
-                if to:
-                    items.append({
-                        'ref': ref,
-                        'label': 'request',
-                        'to': to,
-                        'subject': request.get('subject', ''),
-                        'body': request.get('body', ''),
-                        'broker': broker.get('name') or request.get('broker') or ref,
-                    })
-        for item in state.get('mail', []):
-            request = requests.get(item.get('ref'))
-            if not request:
-                continue
-            broker = brokers.get(request.get('broker')) or {}
-            items.append({
-                'ref': item.get('ref'),
-                'label': item.get('label', 'followup'),
-                'to': item.get('to', ''),
-                'subject': item.get('subject', ''),
-                'body': item.get('body', ''),
-                'broker': broker.get('name') or request.get('broker') or item.get('ref'),
-            })
-        return items
+        return fdb.unsent(state)
+
+    def authorise_draft(self, data):
+        def action(state):
+            ref = _text(data.get('ref'))
+            key = _text(data.get('broker_key'))
+            try:
+                fdb.authorise_draft(state, ref, key, data.get('to'), data.get('confirm'))
+            except fdb.Oops as problem:
+                raise UiError(str(problem), 'review_required', 409) from problem
+            self._refresh_pages(state)
+            return {'ref': ref, 'authorised': True}
+
+        return self.store.mutate(action)
 
     def send_view(self):
         state = self.store.read()
@@ -1606,7 +1594,11 @@ class UiService:
         items = []
         for item in self._unsent(state):
             request = state.get('requests', {}).get(item.get('ref')) or {}
+            hold = item['hold']
             items.append({
+                'hold': hold,
+                'broker_key': request.get('broker'),
+                'can_authorise': hold in ('unverified', 'changed') and not fdb.pending_review(state, item),
                 'id': item.get('ref') + ':' + item.get('label', ''),
                 'ref': item.get('ref'),
                 'label': item.get('label', ''),
@@ -1617,9 +1609,9 @@ class UiService:
                 'body': item.get('body', ''),
                 'request_state': request.get('state', ''),
                 'request_state_label': STATE_LABELS.get(request.get('state'), 'État inconnu'),
-                'sendable': _valid_email(item.get('to', '')),
-                'mailto': self._mailto(item.get('to', ''), item.get('subject', ''), item.get('body', '')),
-                'gmail_url': self._gmail(item.get('to', ''), item.get('subject', ''), item.get('body', '')),
+                'sendable': not hold and _valid_email(item.get('to', '')),
+                'mailto': None if hold else self._mailto(item.get('to', ''), item.get('subject', ''), item.get('body', '')),
+                'gmail_url': None if hold else self._gmail(item.get('to', ''), item.get('subject', ''), item.get('body', '')),
                 'warning': ("Unreviewed broker address. Verify it on the company website and add it yourself before automatic sending."
                             if fdb.pending_review(state, item) else
                             "La demande est clôturée ; vérifiez avant d'envoyer." if request.get('state') in ('done', 'no_record') else ''),
@@ -1662,7 +1654,7 @@ class UiService:
             raise UiError(fdb.SMTP_HELP, 'smtp_host_unknown', 400)
         if not password and not os.environ.get('FDB_SMTP_PASS'):
             raise UiError("Enter an app password for this session. It will not be stored.", 'smtp_password_required', 400)
-        invalid = [item for item in self._unsent(state) if not _valid_email(item.get('to', ''))]
+        invalid = [item for item in self._unsent(state) if not item['hold'] and not _valid_email(item.get('to', ''))]
         if invalid:
             raise UiError("One or more letters have no valid recipient. Fix the queue before sending.", 'invalid_recipient', 409)
 
@@ -1685,6 +1677,7 @@ class UiService:
                 'done': done,
                 'sent': sent_ids,
                 'remaining': len(after),
+                'held': fdb.held_drafts(current),
                 'error': error,
                 'partial': bool(error and sent_ids),
                 'password_used': bool(password or os.environ.get('FDB_SMTP_PASS')),

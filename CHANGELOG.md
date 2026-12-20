@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### UI 0.1.2
 
+- Held Australian first-contact drafts with unverified recipients or changed addresses for individual review in the send queue. Existing sent requests retain their follow-up workflow.
+- Enabled exact-key selection of platform forms in CLI and MCP while retaining Australian confirmation checks.
+- Tested offline directory regeneration and optional evidence URLs alongside historical entries.
 - Added seven Australian directory entries with evidence links and separate identities from overseas companies.
 - Added English and French jurisdiction filters and individual confirmation for unverified Australian targets.
 - Unified targeting across previews, email drafts, forms, CLI, MCP and scheduled batches. Form generation now respects the preview name filter.

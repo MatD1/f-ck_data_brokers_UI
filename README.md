@@ -220,7 +220,15 @@ Select Australia in your profile and refresh the bundled list to add the seven e
 
 Data Solutions Australia, List Factory and Lead Lists have published email routes. Experian Australia Marketing Services, smrtr and Audience Direct have opt-out pages. Equifax Australia Marketing Services links to its privacy policy for manual review. Form preparation creates local instructions only.
 
-For one international or manual entry, choose **Unverified for Australia**, select the recipient and check the confirmation box. In the CLI, use `find` to obtain the key, then add `--broker-key KEY --confirm-unverified` to `letters` or `forms`. MCP tools `fdb_write_letters` and `fdb_forms` accept `broker_key` from `fdb_find_brokers` and boolean `confirm_unverified` after the user confirms. A name filter alone cannot authorise an exception. Platforms still require a name match for letters. Entries limited to other jurisdictions remain excluded. Scheduled generation never opts in. Review any existing drafts separately before sending.
+For one international or manual entry, choose **Unverified for Australia**, select the recipient and check the confirmation box. In the CLI, use `find` to obtain the key, then add `--broker-key KEY --confirm-unverified` to `letters` or `forms`. MCP tools `fdb_write_letters` and `fdb_forms` accept `broker_key` from `fdb_find_brokers` and boolean `confirm_unverified` after the user confirms. A name filter alone cannot authorise an exception. Platform letters still require a name match. For a platform form, its exact key is sufficient for selection. Australian confirmation rules still apply. Entries limited to other jurisdictions remain excluded.
+
+Scheduled generation restricts **new requests** to Australian entries. Reminders and replies can continue for existing sent requests, including individually authorised international recipients.
+
+#### Review held drafts
+
+Open **Sending → Send queue** and review the reference, broker, current address and letter. Older first-contact drafts for unverified recipients stay in the queue until you choose **Authorise this recipient** and confirm. The confirmation applies to one request, broker and address. If the address changes, review it again. Addresses flagged for independent verification must also pass that check. A broker restricted to another jurisdiction cannot be approved this way.
+
+Approval does not send mail or rewrite the original draft. It makes the request eligible for the next SMTP send, including automatic sends. The UI, CLI, MCP and scheduled SMTP runs all skip held drafts. Existing exported mail files and previously opened send pages are outside this check. Use the current queue for review.
 
 [OAIC APP 7](https://www.oaic.gov.au/privacy/australian-privacy-principles-guidelines/chapter-7-app-7-direct-marketing) covers direct marketing where applicable. A minimal suppression record can help prevent future contact. The 30-day tracking interval is a guide. [OAIC APP 11](https://www.oaic.gov.au/privacy/australian-privacy-principles-guidelines/chapter-11-app-11-security-of-personal-information) calls for reasonable steps to destroy or de-identify information no longer needed for a permitted purpose, subject to exceptions. It provides no unconditional right to erasure.
 
